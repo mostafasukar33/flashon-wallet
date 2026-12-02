@@ -74,6 +74,8 @@ object Xfer {
         @Volatile var waitOpen = false
         /** The saved lock PIN was typed on the lock screen for it (once per transfer). */
         @Volatile var unlockTried = false
+        /** The app opened the lock itself for it: the phone is locked again when the transfer is over. */
+        @Volatile var relock = false
         @Volatile var seen = false
         @Volatile var done = false
         /** Talking to Vodafone with no screen ([Quiet]): the phone is locked with a password. */
@@ -431,15 +433,16 @@ object Xfer {
         j.log("بيكتب رقم قفل الشاشة لوحده")
         Unlock.type(app) { r ->
             when (r) {
-                "typed" -> main.postDelayed({
+                "typed" -> { j.relock = true; main.postDelayed({
                     if (job === j && !j.done && j.waitOpen && secureLocked(app)) {
+                        j.relock = false
                         Unlock.failed(app)
                         j.log("كتب رقم قفل الشاشة والموبايل فضل مقفول، فاتمسح ومش هيتكتب تاني لحد ما تحفظه من جديد")
                         Thread { record(Store(app), j.id, JSONObject().put("msg", "رقم قفل شاشة الأندرويد المحفوظ طلع غلط، افتحه بإيدك")); refresh(app) }.start()
                         XferActivity.update()
                     }
-                }, 6000)
-                "nokeys" -> j.log("ملقاش أزرار شاشة القفل فمكتبش حاجة، افتحه بإيدك")
+                }, 6000) }
+                "nokeys" -> j.log("ملقاش أزرار شاشة القفل فمكتبش حاجة، افتحه بإيدك (${Unlock.lastLook})")
                 else -> j.log("«التحويل التلقائي» مش شغال فمقدرش يفتح القفل، افتحه بإيدك")
             }
         }
@@ -771,6 +774,8 @@ object Xfer {
         UssdService.watch(false)
         XferActivity.close()
         val app = ctx.applicationContext
+        // the app opened the lock for it: locked again, the way the owner left it (after Vodafone's last screen closes)
+        if (j.relock) { j.log("قفل شاشة الأندرويد تاني"); main.postDelayed({ relock(app) }, 1500) }
         val msg = text.replace(Regex("\\s+"), " ").trim().take(400)
         val amt = Notifier.fmt(j.amount.toDouble())
         val title = when (st) {
@@ -791,6 +796,14 @@ object Xfer {
             if (j.from == "iphone" && !proven) tellIphone(app, store, title, msg, j.id)
             refresh(app)
         }.start()
+    }
+
+    /** Locks the phone the app opened for a transfer (Android 9+; on older ones the screen's own timeout locks it). */
+    private fun relock(app: Context) {
+        if (Build.VERSION.SDK_INT < 28) return
+        val open = try { app.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false } catch (_: Exception) { false }
+        if (!open) return
+        try { UssdService.current()?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN) } catch (_: Exception) { }
     }
 
     private fun tellIphone(app: Context, store: Store, title: String, text: String, id: String) {

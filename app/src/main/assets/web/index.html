@@ -802,7 +802,7 @@ function xferSettings(){
       '<span class="xs mute" style="line-height:1.6">الطلب بيتقفل على الآيفون بنفس باسورد اللينك قبل ما يطلع، والسيرفر ميقدرش يقراه ولا يعمل طلب من عنده. يعني اللي يقدر يحوّل هو اللي معاه اللينك والباسورد والرقم السري بتاع المحفظة. الطلب اللي يتأخر أكتر من 10 دقايق مبيتنفذش.</span>';
     if (x.remote) h+=(smsOn()?'<span class="xs" style="color:var(--in);font-weight:600;line-height:1.6">✓ «محافظي» تطبيق الرسايل: الآيفون بيصحّي الموبايل ده برسالة والتحويل بيتم حتى والشاشة مقفولة.</span>':
       '<div class="alert mid"><b>4. خلّي «محافظي» تطبيق الرسايل</b><span style="line-height:1.7">الموبايل ده بيجمّد «محافظي» والشاشة مطفية، فطلب الآيفون مش هيتنفذ غير لما تفتحه. لما «محافظي» يبقى تطبيق الرسايل، الآيفون بيصحّيه برسالة ويحوّل على طول.</span><button class="btn main" data-act="fixhold">إزاي</button></div>');
-    if (x.remote && !VIEW) h+=quietBox(x)+(x.lk&&x.lk!=='off'?lockBox(x):'');   // typing the lock PIN: only to remove one saved before
+    if (x.remote && !VIEW) h+=quietBox(x)+lockBox(x);
   }
   h+='<button class="btn ghost" data-act="xfer">جرّب تحويل</button>'+
     '<details class="old"><summary>كود التحويل</summary><div class="col" style="gap:8px;margin-top:8px"><span class="xs mute" style="line-height:1.6">{n} مكان الرقم و{a} مكان المبلغ. غيّره بس لو فودافون غيّرت الكود.</span>'+
@@ -827,10 +827,10 @@ function quietBox(x){
 function lockBox(x){
   var h='<div class="col" style="gap:8px;line-height:1.7;border-top:1px solid var(--line2);padding-top:10px"><b>6. أو: افتح قفل الشاشة لوحده</b>';
   if (!x.sec) return h+'<span class="xs mute">الموبايل ده مفيهوش قفل بباسورد، فمش محتاج.</span></div>';
-  if (x.lk==='on') return h+'<span class="xs" style="color:var(--in);font-weight:600">✓ لما طلب ييجي من الآيفون والأندرويد مقفول، «محافظي» بيكتب رقم قفل الشاشة لوحده ويحوّل.</span>'+
+  if (x.lk==='on') return h+'<span class="xs" style="color:var(--in);font-weight:600">✓ لما طلب ييجي من الآيفون والأندرويد مقفول، «محافظي» بينوّر الشاشة ويكتب رقم قفل الشاشة لوحده ويحوّل، وبعدها بيقفل الأندرويد تاني.</span>'+
     '<span class="xs mute">لو غيّرت رقم قفل الشاشة، احفظ الجديد هنا.</span><button class="btn ghost" data-act="lkoff">شيل رقم القفل</button></div>';
   if (x.lk==='bad') h+='<div class="alert mid"><b>رقم القفل المحفوظ طلع غلط</b><span style="line-height:1.7">اتكتب والأندرويد فضل مقفول، فاتمسح علشان ميتكتبش تاني. لو غيّرت رقم قفل الشاشة، احفظ الجديد.</span></div>';
-  return h+'<span class="xs mute" style="line-height:1.6">والأندرويد مقفول بباسورد، شاشة فودافون مبتظهرش لحد ما يتفتح. اكتب هنا الـ PIN أو الباسورد بتاع <b>قفل شاشة الأندرويد</b> (مش الرقم السري بتاع المحفظة)، و«التحويل التلقائي» هيكتبه على شاشة القفل وقت تحويل جاي من الآيفون بس. بيتحفظ مقفول جوه الموبايل ده بس، ومبيروحش للآيفون ولا للسيرفر. لو قفلك رسمة '+en('Pattern')+' مش هينفع.</span>'+
+  return h+'<span class="xs mute" style="line-height:1.6">والأندرويد مقفول بباسورد، شاشة فودافون مبتظهرش لحد ما يتفتح. اكتب هنا الـ PIN أو الباسورد بتاع <b>قفل شاشة الأندرويد</b> (مش الرقم السري بتاع المحفظة)، و«التحويل التلقائي» هيكتبه على شاشة القفل وقت تحويل جاي من الآيفون بس (الشاشة بتنوّر لوحدها ثواني)، وبعد التحويل بيقفل الأندرويد تاني على طول. بيتحفظ مقفول جوه الموبايل ده بس، ومبيروحش للآيفون ولا للسيرفر. لو قفلك رسمة '+en('Pattern')+' مش هينفع.</span>'+
     '<input type="text" id="s_lk" dir="ltr" class="num" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="رقم قفل الشاشة" style="-webkit-text-security:disc;border:1px solid var(--line2);border-radius:10px;min-height:48px;padding:0 12px;font-size:17px;background:#fff">'+
     '<button class="btn ghost" data-act="lkset">احفظ رقم القفل</button></div>';
 }

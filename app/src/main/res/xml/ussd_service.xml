@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Only notifications most of the time; the USSD screens too while a transfer runs (UssdService.watch).
-     Gestures: a tap on a lock screen key that takes no click, when it types the lock PIN for a transfer (Unlock.kt). -->
+     Gestures: a tap on a lock screen key that takes no click, when it types the lock PIN for a transfer (Unlock.kt).
+     isAccessibilityTool: from Android 14 the lock screen's keys and password box are "accessibility data sensitive",
+     hidden from any service that isn't a tool. With "false" the Infinix (Android 16) showed no keys at all ("nokeys"),
+     so the lock PIN the owner saved could never be typed. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/acc_desc"
     android:accessibilityEventTypes="typeNotificationStateChanged"
@@ -9,4 +12,4 @@
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
     android:notificationTimeout="100"
-    android:isAccessibilityTool="false" />
+    android:isAccessibilityTool="true" />

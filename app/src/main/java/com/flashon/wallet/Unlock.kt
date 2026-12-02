@@ -108,10 +108,35 @@ object Unlock {
                     }, 300)
                 }
                 left > 0 -> main.postDelayed({ attempt(left - 1) }, 700)
-                else -> done("nokeys")
+                else -> { lastLook = look(svc); done("nokeys") }
             }
         }
         attempt(8)
+    }
+
+    /** What the lock screen looked like when no keys were found, for the step-by-step list (never the PIN). */
+    @Volatile var lastLook = ""
+        private set
+
+    /** The windows it could see, with how many items, digit keys and password boxes each had: "systemui:84/0/0". */
+    private fun look(svc: AccessibilityService): String = try {
+        val out = ArrayList<String>()
+        for (w in svc.windows) {
+            val r = w.root ?: continue
+            val c = intArrayOf(0, 0, 0)
+            count(r, c)
+            out += (r.packageName ?: "?").toString().substringAfterLast('.') + ":" + c.joinToString("/")
+        }
+        "شاف " + (if (out.isEmpty()) "ولا شاشة" else out.joinToString(" ")) + " (عناصر/أرقام/خانة باسورد)"
+    } catch (e: Exception) { "مقدرش يشوف الشاشة: " + e.javaClass.simpleName }
+
+    private fun count(n: AccessibilityNodeInfo, c: IntArray, depth: Int = 0) {
+        if (depth > 40) return
+        c[0]++
+        val t = (n.text ?: n.contentDescription ?: "").toString().trim()
+        if (t.length == 1 && (t[0] in '0'..'9' || t[0] in '٠'..'٩')) c[1]++
+        if (n.isEditable) c[2]++
+        for (i in 0 until n.childCount) n.getChild(i)?.let { count(it, c, depth + 1) }
     }
 
     private fun tapDigits(svc: AccessibilityService, pin: String, i: Int, then: () -> Unit) {
