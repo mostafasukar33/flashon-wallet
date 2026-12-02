@@ -960,7 +960,8 @@ function xferBoxes(){
   if (ch && ch.dataset.f!==S.xfF) {
     ch.dataset.f=S.xfF; ch.style.flexWrap='';
     var hc=S.xfF==='to'
-      ? '<button type="button" class="chip" data-act="xbook">📒 من جهات الاتصال</button><button type="button" class="chip" data-act="xpaste">📋 لصق</button>'+xferPeople().map(function(r){ return '<button type="button" class="chip" data-act="xto" data-n="'+esc(r.to)+'">'+(r.name?'<b>'+esc(r.name)+'</b> ':'')+'<span class="num">'+esc(r.to)+'</span></button>'; }).join('')
+      ? '<button type="button" class="chip" data-act="xbook">📒 من جهات الاتصال</button><button type="button" class="chip" data-act="xpaste">📋 لصق</button>'+
+        (navigator.contacts && navigator.contacts.select ? '<button type="button" class="chip" data-act="xbook2">📒 اسم بكذا رقم</button>' : '')+xferPeople().map(function(r){ return '<button type="button" class="chip" data-act="xto" data-n="'+esc(r.to)+'">'+(r.name?'<b>'+esc(r.name)+'</b> ':'')+'<span class="num">'+esc(r.to)+'</span></button>'; }).join('')
       : [50,100,200,500,1000,2000].map(function(v){ return '<button type="button" class="chip num" data-act="xamt" data-v="'+v+'">'+fmt(v)+'</button>'; }).join('');
     ch.innerHTML=hc; ch.style.display=hc?'':'none';
   }
@@ -972,11 +973,12 @@ function xferWho(to){ return xferName(to) || (S.xfBook && S.xfBook.to===to ? S.x
  * the number comes back (only the one picked; nothing else is read). Where it doesn't (it's a Safari feature flag),
  * a phone-number box with autocomplete="tel" comes up: the iPhone shows «Contacts» above the keyboard to pick from.
  */
-function xferBook(){
+function xferBook(several){
   if (navigator.contacts && navigator.contacts.select) {
-    // "several": iOS then marks a contact with a tap (and «تم») instead of opening its card, where a tap on a number
-    // with more than one number calls it. The numbers come back here, and a contact with several shows them to pick
-    navigator.contacts.select(['name','tel'], {multiple:true}).then(function(list){
+    // one contact: iOS's list has its search box, and a tap on a name with one number brings it back. A name with
+    // several numbers opens its card there, where a tap on a number calls it; so [several] asks for "several": iOS
+    // then marks a name with a tap (and «تم») instead (no search box in that list), and its numbers show here to pick
+    navigator.contacts.select(['name','tel'], {multiple:!!several}).then(function(list){
       if (!list || !list.length) return;
       var opts=[];
       list.forEach(function(c){
@@ -1364,7 +1366,8 @@ document.addEventListener('click', function(e){
       if (!VIEW && B.copyText) B.copyText(rcText(tc));
       else if (navigator.clipboard) navigator.clipboard.writeText(rcText(tc)).then(function(){toast('اتنسخ')}, function(){toast('مقدرتش أنسخ')});
       break;
-    case 'xbook': xferBook(); break;
+    case 'xbook': xferBook(false); break;
+    case 'xbook2': xferBook(true); break;
     case 'xpaste': xferPaste(); break;
     case 'xopt': var xo=(S.xfOpts||[])[+el.dataset.i]; if (xo) xferPicked(xo); break;
     case 'xk': xKey(el.dataset.d); break;

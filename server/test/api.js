@@ -353,7 +353,10 @@ function wsOpen(port, path, tok) {
     // a contact with several numbers: picked as "several" (iOS marks it instead of opening its card, where a tap calls),
     // and its numbers show here to pick one
     await pg.evaluate(() => Object.defineProperty(navigator, 'contacts', {configurable: true, value: {select: (p, o) => Promise.resolve(o && o.multiple ? [{name: ['أحمد'], tel: ['01011112222', '+20 155 109 9080', '0223456789']}] : [])}}));
-    await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.click('#sheet [data-act=xbook]'); await pg.waitForTimeout(200);
+    await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.waitForTimeout(100);
+    await pg.click('#sheet [data-act=xbook]'); await pg.waitForTimeout(200);
+    eq('«📒 من جهات الاتصال» بيطلب اسم واحد (قايمة الآيفون فيها البحث)', await pg.locator('#sheet [data-act=xopt]').count(), 0);
+    await pg.click('#sheet [data-act=xbook2]'); await pg.waitForTimeout(200);
     eq('اسم فيه كذا رقم: بيعرض الأرقام (الموبايل بس) تختار منهم', await pg.locator('#sheet [data-act=xopt]').count(), 2);
     await pg.click('#sheet [data-act=xopt][data-i="1"]'); await pg.waitForTimeout(100);
     eq('… والرقم اللي اختاره بيتكتب باسمه', await pg.innerText('#xf_tov') + '/' + await pg.innerText('#xf_ton'), '01551099080/أحمد');
