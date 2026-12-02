@@ -92,8 +92,32 @@ object Tone {
         AudioAttributes.USAGE_NOTIFICATION_EVENT, AudioAttributes.USAGE_ASSISTANCE_SONIFICATION
     )
 
-    private fun loud(list: List<AudioPlaybackConfiguration>?) =
-        list?.any { c -> try { c.isActive && c.audioAttributes.usage in LOUD } catch (_: Exception) { false } } == true
+    /** Is this player playing now. Android hides isActive() from apps, so it's opened with HiddenApiBypass
+     *  (already used in [Quiet]); if that fails it says null (unknown). */
+    @Volatile private var isActive: java.lang.reflect.Method? = null
+    @Volatile private var triedActive = false
+    private fun active(c: AudioPlaybackConfiguration): Boolean? {
+        if (!triedActive) {
+            triedActive = true
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 28) org.lsposed.hiddenapibypass.HiddenApiBypass.addHiddenApiExemptions("Landroid/media/AudioPlaybackConfiguration;")
+                isActive = AudioPlaybackConfiguration::class.java.getMethod("isActive")
+            } catch (_: Throwable) { isActive = null }
+        }
+        val m = isActive ?: return null
+        return try { m.invoke(c) as? Boolean } catch (_: Throwable) { null }
+    }
+
+    private fun loudOnes(list: List<AudioPlaybackConfiguration>?): List<AudioPlaybackConfiguration> =
+        list?.filter { c -> try { c.audioAttributes.usage in LOUD } catch (_: Exception) { false } } ?: emptyList()
+
+    /**
+     * A notification sound started: a player with a notification usage that wasn't there before [before]
+     * (the phone makes a new one for each notification sound) and is playing (or can't be told: taken as yes),
+     * or one that was there and is playing now.
+     */
+    private fun started(list: List<AudioPlaybackConfiguration>?, before: Set<AudioPlaybackConfiguration>) =
+        loudOnes(list).any { c -> val a = active(c); if (c in before) a == true else a != false }
 
     /** A ringtone playing now is kept here, so it isn't stopped half way when nothing else holds it. */
     @Volatile private var playing: Ringtone? = null
@@ -113,9 +137,14 @@ object Tone {
             nm.currentInterruptionFilter <= NotificationManager.INTERRUPTION_FILTER_ALL &&
             am.getStreamVolume(AudioManager.STREAM_NOTIFICATION) > 0
         if (!want) { nm.notify(id, n); return }
-        val heard = java.util.concurrent.atomic.AtomicBoolean(loud(try { am!!.activePlaybackConfigurations } catch (_: Exception) { null }))
+        val now = try { am!!.activePlaybackConfigurations } catch (_: Exception) { null }
+        // players already playing a notification sound (another app's) count as nothing new
+        val before = loudOnes(now).filter { active(it) != true }.toHashSet()
+        val playingBefore = loudOnes(now).filter { active(it) == true }.toHashSet()
+        val heard = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun check(list: List<AudioPlaybackConfiguration>?) { if (started(list?.filter { it !in playingBefore }, before)) heard.set(true) }
         val cb = object : AudioManager.AudioPlaybackCallback() {
-            override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) { if (loud(configs)) heard.set(true) }
+            override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) { check(configs) }
         }
         val main = Handler(Looper.getMainLooper())
         try { am!!.registerAudioPlaybackCallback(cb, main) } catch (_: Exception) { }
@@ -126,7 +155,7 @@ object Tone {
                 val end = System.currentTimeMillis() + 1500
                 while (!heard.get() && System.currentTimeMillis() < end) {
                     Thread.sleep(100)
-                    if (loud(try { am!!.activePlaybackConfigurations } catch (_: Exception) { null })) heard.set(true)
+                    check(try { am!!.activePlaybackConfigurations } catch (_: Exception) { null })
                 }
             } catch (_: Exception) { }
             main.post { try { am!!.unregisterAudioPlaybackCallback(cb) } catch (_: Exception) { } }
