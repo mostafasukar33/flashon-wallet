@@ -97,12 +97,13 @@ object SmsSource {
             // the real delay, from the time the network sent it (a caught broadcast is stamped "now", so lag says 0 there)
             Sync.smsc = if (smscLagMs >= 0) smscLagMs / 1000 else -1
             Sync.diag = try { Sync.diagOf(ctx) } catch (_: Exception) { "" }
+            // the proof of a transfer asked from the iPhone first: its SMS is that transfer's one notification there
+            val proof = try { Xfer.matchSms(ctx, store, fresh) } catch (_: Exception) { emptySet() }
             // the other phone first: read the new SMS alone and send, before the full ledger is built
-            val sent = if (Sync.isOn(store)) Notifier.quick(store, fresh).also { Sync.notify(ctx, store, it) } else emptyList()
+            val sent = if (Sync.isOn(store)) Notifier.quick(store, fresh).filter { it.tag !in proof }.also { Sync.notify(ctx, store, it) } else emptyList()
             val msgs = Notifier.announce(ctx, store, fresh.map { it.id })
-            val tags = sent.map { it.tag }.toHashSet()
+            val tags = sent.map { it.tag }.toHashSet() + proof
             Sync.notify(ctx, store, msgs.filter { it.tag !in tags })
-            try { Xfer.matchSms(ctx, store, fresh) } catch (_: Exception) { }   // the proof of a transfer made from the app
             Notifier.check(ctx, store)
         }
         MainActivity.refreshIfOpen()

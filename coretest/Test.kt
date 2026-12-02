@@ -395,6 +395,14 @@ fun main() {
     check("ad: proves the app's transfer", ad != null && Ussd.proves(ad, "01005174644", 10.0, t("2026-12-02T03:52:30+02:00")))
     val ad2 = Parser.parse(RawSms("ad2", "VF-Cash", "تم تحويل 10 جنيه لرقم 01005174644 بنجاح. حوّل واكسب قسيمة شراء بقيمة 1000 جنيه", 0))
     check("ad: no transaction number, still not the prize", ad2?.amount == 10.0, ad2?.amount)
+    // ---- the one iPhone notification of a transfer: Vodafone's SMS without the ad ----
+    val core = Ussd.smsCore("""تم تحويل 10 جنيه لرقم 01005174644 مصاريف الخدمة 1 جنيه رصيد حسابك فى فودافون كاش الحالي 8932.70.
+تاريخ العملية 04:17 26-12-02 :
+رقم العملية 026407135699 :
+ حول فلوس لأي محفظة وزود فرصك تكسب قسيمة شراء بقيمة 1000ج! وكمان ممكن يجيلك لحد 100ج كاش باك. http://vf.eg/vfcash?id=money_transfer""")
+    check("notification: keeps the transfer, fees, balance, time, number", core == "تم تحويل 10 جنيه لرقم 01005174644 مصاريف الخدمة 1 جنيه رصيد حسابك فى فودافون كاش الحالي 8932.70.\nتاريخ العملية 04:17 26-12-02\nرقم العملية 026407135699", core)
+    check("notification: no ad, no link", !core.contains("قسيمة") && !core.contains("http"), core)
+    check("notification: no transaction number, the text stays (link out)", Ussd.smsCore("تم تحويل 50 جنيه لرقم 01012345678 http://vf.eg/x") == "تم تحويل 50 جنيه لرقم 01012345678")
     val cb = Parser.parse(RawSms("cb", "VF-Cash", "تم إضافة 20 جنيه كاش باك إلى محفظتك. رصيد محفظتك الحالي 520 جنيه", 0))
     check("ad: a real cashback still counts", cb != null && cb.amount == 20.0 && cb.type == TxType.IN && cb.balance == 520.0, cb)
 

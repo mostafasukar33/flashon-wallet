@@ -57,6 +57,8 @@ object Xfer {
     private const val TIMEOUT = 75_000L
     /** How long a transfer waits for a phone locked with a password to be opened, before anything is dialed. */
     private const val LOCK_WAIT = 2 * 60_000L
+    /** How long a transfer from the iPhone that went through waits for Vodafone's SMS before telling it by itself. */
+    private const val SMS_WAIT = 90_000L
     /** How long it waits for each of Vodafone's answers when it talks with no screen. */
     private const val QUIET_WAIT = 40_000L
     private const val KEEP = 20
@@ -187,8 +189,14 @@ object Xfer {
      * linked to it, so the list says "confirmed by Vodafone's SMS" and the receipt opens from it. The iPhone gets
      * the SMS text itself as the notification, in place of the earlier "✓" one (same tag).
      */
-    fun matchSms(ctx: Context, store: Store, fresh: List<RawSms>) {
-        if (history(store).length() == 0) return
+    /**
+     * Links each new SMS that proves an app transfer to it. A transfer asked from the iPhone gets its one notification
+     * there now: Vodafone's own words (what moved, the fees, the balance, the time, the number), with the cashier sound.
+     * Returns the SMS that got it, so the usual "−10 ج" one for the same SMS doesn't go too (it was three in a row).
+     */
+    fun matchSms(ctx: Context, store: Store, fresh: List<RawSms>): Set<String> {
+        if (history(store).length() == 0) return emptySet()
+        val told = HashSet<String>()
         for (raw in fresh) {
             val p = Parser.parse(raw) ?: continue
             val list = history(store)
@@ -199,12 +207,19 @@ object Xfer {
                 val to = x.optString("to")
                 record(store, x.optString("id"), JSONObject().put("sms", raw.id).put("st", "ok").put("ref", p.txId ?: ""))
                 if (x.optString("from") == "iphone" && Sync.isOn(store)) {
-                    val text = raw.body.replace(Regex("https?://\\S+"), "").replace(Regex("[ \\t]+"), " ").trim().take(700)
-                    try { Sync.notify(ctx, store, listOf(Notifier.Msg("🧾 اتحوّل ${Notifier.fmt(a)} ج لـ $to", text, "x" + x.optString("id")))) } catch (_: Exception) { }
+                    val who = store.learned().names[to]?.takeIf { it.isNotBlank() }?.let { "$it ($to)" } ?: to
+                    try { Sync.notify(ctx, store, listOf(Notifier.Msg("✓ اتحوّل ${Notifier.fmt(a)} ج لـ $who", Ussd.smsCore(raw.body), "x" + x.optString("id"), true))); told += raw.id } catch (_: Exception) { }
                 }
                 break
             }
         }
+        return told
+    }
+
+    /** Vodafone's SMS was already linked to this transfer. */
+    private fun proven(store: Store, id: String): Boolean {
+        val h = history(store)
+        return (0 until h.length()).any { h.getJSONObject(it).let { o -> o.optString("id") == id && o.has("sms") } }
     }
 
     // ---------- starting one ----------
@@ -827,13 +842,23 @@ object Xfer {
         Thread {
             val store = Store(app)
             // Vodafone's SMS already came for it: it went through, whatever the last screen said
-            val h = history(store)
-            val proven = (0 until h.length()).any { h.getJSONObject(it).let { o -> o.optString("id") == j.id && o.has("sms") } }
+            val proven = proven(store, j.id)
             record(store, j.id, JSONObject().put("st", if (proven) "ok" else st).put("msg", msg)
                 .put("trace", JSONArray(synchronized(j.trace) { j.trace.toList() })))
             note(app, if (proven) "✓ اتحوّل $amt ج لـ ${j.to}" else title, msg, false)
-            // the iPhone already has Vodafone's SMS text for it (matchSms): no second notification over it
-            if (j.from == "iphone" && !proven) tellIphone(app, store, title, msg, j.id)
+            // one notification on the iPhone per transfer: Vodafone's SMS (matchSms) when it comes. A transfer that went
+            // through (or may have) waits [SMS_WAIT] for it; only if it doesn't come does Vodafone's last screen go
+            if (j.from == "iphone" && !proven) {
+                if (st == "ok" || st == "unsure") {
+                    val wl = SmsSource.awake(app, "xfsms", SMS_WAIT + 15_000L)
+                    main.postDelayed({
+                        Thread {
+                            try { val s = Store(app); if (!proven(s, j.id)) tellIphone(app, s, title, msg, j.id) }
+                            finally { try { if (wl.isHeld) wl.release() } catch (_: Exception) { } }
+                        }.start()
+                    }, SMS_WAIT)
+                } else tellIphone(app, store, title, msg, j.id)
+            }
             refresh(app)
         }.start()
     }

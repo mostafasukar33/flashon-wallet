@@ -287,12 +287,20 @@ function wsOpen(port, path, tok) {
     await pg.click('[data-act=xfer]'); await pg.waitForTimeout(400);
     eq('بيقول إن الأندرويد متصل', (await pg.innerText('#sheet')).includes('الأندرويد متصل دلوقتي'), true);
     eq('بيختار الخط اللي هيحوّل منه', await pg.locator('#sheet [data-act=xacc]').count(), 2);
-    await pg.fill('#xf_to', '٠١٠ ١٢٣٤ ٥٦٧٨'); await pg.fill('#xf_a', '750');
+    // our own keypad types everything: no box that brings up the iPhone keyboard
+    const keys = async s => { for (const d of s) await pg.click('#sheet .xpad [data-act=xk][data-d="' + d + '"]'); };
+    eq('مفيش خانة بتفتح كيبورد الآيفون', await pg.locator('#sheet input, #sheet textarea').count(), 0);
+    await keys('01012345678');
+    eq('الرقم لما يكمل بيروح على المبلغ لوحده', await pg.evaluate(() => document.getElementById('xf_ab').classList.contains('on')), true);
+    await keys('750');
+    await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-xfer1.png'});
     await pg.click('#sheet [data-act=xacc][data-w=vfs5]'); await pg.waitForTimeout(200);
-    eq('… ومبيمسحش اللي اتكتب', await pg.inputValue('#xf_to'), '٠١٠ ١٢٣٤ ٥٦٧٨');
-    for (const d of '654321') await pg.click('#sheet [data-act=pin][data-d="' + d + '"]');
+    eq('… ومبيمسحش اللي اتكتب', await pg.innerText('#xf_tov') + '/' + await pg.innerText('#xf_av'), '01012345678/750');
     await pg.click('[data-act=xnext]'); await pg.waitForTimeout(300);
-    eq('بيأكد الرقم والمبلغ والخط قبل ما يبعت', /750[\s\S]*01012345678[\s\S]*خط 2/.test(await pg.innerText('#sheet')), true);
+    eq('بيأكد الرقم والمبلغ والخط قبل الرقم السري', /750[\s\S]*01012345678[\s\S]*خط 2/.test(await pg.innerText('#sheet')), true);
+    await pg.click('[data-act=xgo]'); await pg.waitForTimeout(200);
+    eq('من غير الرقم السري مبيبعتش', await pg.isVisible('#xgo'), true);
+    await keys('654321');
     await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-xfer.png'});
     await pg.click('[data-act=xgo]');
     eq('الأندرويد سمع الطلب', await ws2.next().catch(e => e.message), 'cmd');
@@ -332,8 +340,10 @@ function wsOpen(port, path, tok) {
     // الأندرويد مش على الخط (شاشته مطفية): بعد الطلب الآيفون بيعرض رسالة الصحيان جاهزة
     await pg.evaluate(() => App.reload()); await pg.waitForTimeout(800);
     await pg.click('[data-act=xfer]'); await pg.waitForTimeout(300);
-    await pg.fill('#xf_to', '01012345678'); await pg.fill('#xf_a', '20'); for (const d of '654321') await pg.click('#sheet [data-act=pin][data-d="' + d + '"]');
-    await pg.click('[data-act=xnext]'); await pg.waitForTimeout(300); await pg.click('[data-act=xgo]');
+    // the last number money went to is one tap away
+    eq('آخر رقم اتحوّلّه ظاهر زرار', await pg.locator('#sheet [data-act=xto][data-n="01012345678"]').count(), 1);
+    await pg.click('#sheet [data-act=xto][data-n="01012345678"]'); await keys('20');
+    await pg.click('[data-act=xnext]'); await pg.waitForTimeout(300); await keys('654321'); await pg.click('[data-act=xgo]');
     await pg.waitForFunction(() => document.getElementById('sheet').innerText.includes('صحّي الأندرويد'), null, {timeout: 6000}).catch(() => {});
     const wake = await pg.getAttribute('#sheet a.btn', 'href').catch(() => null);
     eq('الآيفون بيجهّز رسالة الصحيان لرقم الأندرويد', wake, 'sms:01000000001&body=' + encodeURIComponent('🔔 محافظي: طلب تحويل'));

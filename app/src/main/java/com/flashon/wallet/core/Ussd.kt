@@ -55,6 +55,16 @@ object Ussd {
         return age >= -60_000L && age <= 20 * 60_000L
     }
 
+    /**
+     * Vodafone's SMS up to its transaction number, line by line, for the one notification of a transfer asked from the
+     * iPhone: what moved, the fees, the balance, the time and the number stay; the ad and the link after them go.
+     */
+    fun smsCore(body: String): String {
+        var b = body.replace(Regex("https?://\\S+"), "")
+        Regex("(?:رقم العملية|رقم المعاملة)[^\\d\\n]{0,12}\\d{6,}").find(b)?.let { b = b.substring(0, it.range.last + 1) }
+        return b.lines().map { it.replace(Regex("[ \\t]+"), " ").trim().trimEnd(':').trim() }.filter { it.isNotEmpty() }.joinToString("\n").take(700)
+    }
+
     enum class Step {
         /** "Running USSD code…" or nothing yet: wait for the next screen. */
         WAIT,

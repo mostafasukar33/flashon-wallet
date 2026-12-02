@@ -129,9 +129,29 @@ details.old{background:#fff;border:1px solid var(--line);border-radius:12px;padd
 details.old summary{font-weight:700;font-size:15px;min-height:32px;cursor:pointer}
 .rcimg{background:#F2F2F2;border:1px solid var(--line);border-radius:16px;overflow:hidden;min-height:240px;display:flex;align-items:center;justify-content:center}
 .rcimg img{width:100%;display:block}
-.pindots{display:flex;gap:12px;justify-content:center;direction:ltr;padding:8px 0}
-.pindots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line2);display:block}
+.pindots{display:flex;gap:14px;justify-content:center;direction:ltr;padding:6px 0 2px}
+.pindots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--line2);display:block}
 .pindots i.on{background:var(--ink);border-color:var(--ink)}
+/* the transfer: big boxes, our own keypad (no phone keyboard), one-tap numbers and amounts */
+.xbox{background:#fff;border:1.5px solid var(--line2);border-radius:14px;padding:8px 14px;display:flex;flex-direction:column;gap:0;text-align:right;width:100%;font:inherit;color:inherit}
+.xrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.xseg{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:12px}
+.xseg button{flex:1;border:0;border-radius:9px;min-height:40px;background:transparent;font:inherit;font-size:15px;color:var(--ink)}
+.xseg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.xbox.on{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink) inset}
+.xbox .v{font-size:27px;font-weight:700;direction:ltr;text-align:right;min-height:34px;line-height:34px}
+.xbox .v.ph{color:var(--line2);font-weight:600}
+.xlbl{font-size:14px;color:var(--mute);font-weight:600}
+.xchips{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 0}
+.xchips::-webkit-scrollbar{display:none}
+.xchips .chip{flex:0 0 auto;white-space:nowrap;touch-action:manipulation}
+.xpad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;direction:ltr}
+.xpad button{min-height:50px;border:1px solid var(--line2);border-radius:14px;background:#fff;font-size:26px;font-weight:600;color:var(--ink);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.xpad button.xs{font-size:14px;color:var(--mute)}
+.xpad button:active{background:var(--line)}
+.xsum{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 14px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;line-height:1.5}
+.xsum .xbig{font-size:38px;line-height:1.15}
+.xsum .xbig small{font-size:20px}
 .pinpad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;direction:ltr}
 .pinpad button{min-height:52px;border:1px solid var(--line2);border-radius:12px;background:#fff;font-size:22px;font-weight:600;color:var(--ink)}
 .ltabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
@@ -894,52 +914,107 @@ function xferSheet(){
     if (x.hold) h+='<span class="xs" style="color:var(--day);font-weight:600;line-height:1.6">🔒 الأندرويد عليه قفل بباسورد ومفيش رقم قفل محفوظ فيه: التحويل هيكمل أول ما يتفتح. (على الأندرويد: الإعدادات ← «افتح قفل الشاشة لوحده»)</span>';
     if (!x.ready) h+='<div class="alert mid"><b>الأندرويد لسه محتاج إعداد</b><span style="line-height:1.7">على الأندرويد: الإعدادات ← «التحويل من التطبيق ومن الآيفون»، واسمح بالمكالمات وشغّل «التحويل التلقائي».</span></div>';
   } else if (!x.ready) h+='<div class="alert mid"><b>قبل أول تحويل</b>'+xferSteps()+'</div>';
+  // step 2: what goes out, big, and the PIN on the same big keypad (no iPhone keyboard anywhere)
   if (S.xfAsk) {
-    h+='<div class="card col" style="gap:6px;font-size:16px;line-height:1.8"><span>هيتحوّل <b class="num">'+fmt(+f.a)+'</b> ج</span><span>لـ <b class="num">'+esc(f.to)+'</b></span><span>من <b>'+esc(xferLineName(acc))+'</b>'+(acc.own?' <span class="num">'+esc(acc.own)+'</span>':'')+'</span><span class="small mute">الرسوم بتتخصم من المحفظة دي زي العادي.</span>'+
-      (acc.own&&acc.own===f.to?'<span class="small" style="color:var(--day);font-weight:600">⚠️ الرقم ده هو رقم المحفظة اللي بتحوّل منها نفسها (حسب رسايل فودافون)، وفودافون غالباً هترفضه.</span>':'')+'</div>'+
-      '<div class="grid2"><button class="btn main" data-act="xgo" id="xgo">أيوه حوّل</button><button class="btn ghost" data-act="xback">رجوع</button></div>';
+    var who=xferName(f.to);
+    h+='<div class="xsum"><span class="mute">هيتحوّل</span><b class="xbig"><span class="num">'+fmt(+f.a)+'</span> <small>جنيه</small></b>'+
+      '<span>لـ <b class="num">'+esc(f.to)+'</b>'+(who?' · '+esc(who):'')+'</span>'+
+      '<span class="small mute">من '+esc(xferLineName(acc))+(acc.own?' <span class="num">'+esc(acc.own)+'</span>':'')+' · الرسوم بتتخصم زي العادي</span>'+
+      (acc.own&&acc.own===f.to?'<span class="small" style="color:var(--day);font-weight:600">⚠️ الرقم ده هو رقم المحفظة اللي بتحوّل منها نفسها، وفودافون غالباً هترفضه.</span>':'')+'</div>'+
+      '<span class="xlbl">الرقم السري بتاع فودافون كاش</span><div class="pindots" id="xf_dots">'+pinDots()+'</div>'+
+      xPad()+
+      '<div class="grid2"><button class="btn main" data-act="xgo" id="xgo">حوّل</button><button class="btn ghost" data-act="xback">رجوع</button></div>'+
+      '<span class="xs mute" style="line-height:1.5;text-align:center">الرقم السري مبيتحفظش في أي حتة'+(VIEW?'، وبيتقفل بباسورد اللينك قبل ما يطلع من الآيفون':'')+'.</span>';
     openSheet(h); return;
   }
+  // step 1: to whom and how much, tapped on our own keypad, with the last numbers and the usual amounts one tap away
+  if (!S.xfF) S.xfF=xMobile(f.to)?'a':'to';
   h+=xferPick(accs, acc);
-  h+='<div class="field"><label for="xf_to">الرقم</label><input type="tel" id="xf_to" class="num" name="vf-to" dir="ltr" style="text-align:left" placeholder="01xxxxxxxxx" autocomplete="off" data-lpignore="true" value="'+esc(f.to||'')+'"></div>'+
-    '<div class="field"><label for="xf_a">المبلغ (جنيه)</label><input type="number" id="xf_a" class="num" inputmode="numeric" style="text-align:right" value="'+esc(f.a||'')+'"></div>'+
-    (acc.can!=null?'<span class="xs mute">تقدر تحوّل دلوقتي <span class="num">'+fmt(acc.can)+'</span> ج من '+esc(acc.label)+'</span>':'')+
-    '<div class="field"><label>الرقم السري بتاع فودافون كاش</label><div class="pindots" id="xf_dots">'+pinDots()+'</div>'+
-      '<div class="pinpad">'+['1','2','3','4','5','6','7','8','9','','0','del'].map(function(k){
-        return k===''?'<span></span>':k==='del'?'<button type="button" data-act="pindel" aria-label="امسح رقم">⌫</button>':'<button type="button" data-act="pin" data-d="'+k+'">'+k+'</button>'; }).join('')+'</div></div>'+
-    '<span class="xs mute" style="line-height:1.6">الرقم السري بيتكتب في شاشة فودافون على الأندرويد مرة واحدة ومبيتحفظش في أي حتة'+(VIEW?'، وبيتقفل بباسورد اللينك قبل ما يطلع من الآيفون':'')+'.</span>'+
+  h+='<button type="button" class="xbox" data-act="xfield" data-f="to" id="xf_tob"><span class="xrow"><span class="xlbl">لمين؟</span><span class="xs mute" id="xf_ton"></span></span><span class="v num" id="xf_tov"></span></button>'+
+    '<button type="button" class="xbox" data-act="xfield" data-f="a" id="xf_ab"><span class="xrow"><span class="xlbl">كام جنيه؟</span>'+
+      (acc.can!=null?'<span class="xs mute">تقدر تحوّل <span class="num">'+fmt(acc.can)+'</span></span>':'')+'</span><span class="v num" id="xf_av"></span></button>'+
+    '<div class="xchips" id="xf_chips"></div>'+
+    xPad()+
     '<button class="btn main" data-act="xnext">كمّل</button>'+
     (!VIEW&&!x.ready?'<button class="btn ghost" data-act="xdial">أو اطلب الكود واكتب الرقم السري بنفسك</button>':'');
-  openSheet(h);
+  openSheet(h); xferBoxes();
+}
+/* our big number pad: it types into the box that's picked (the number or the amount), or the PIN on step 2 */
+function xPad(){
+  return '<div class="xpad">'+['1','2','3','4','5','6','7','8','9','clr','0','del'].map(function(k){
+    if (k==='del') return '<button type="button" data-act="xkdel" aria-label="امسح رقم">⌫</button>';
+    if (k==='clr') return '<button type="button" data-act="xkclr" class="xs" aria-label="امسح الكل">امسح</button>';
+    return '<button type="button" data-act="xk" data-d="'+k+'">'+k+'</button>';
+  }).join('')+'</div>';
+}
+/* the boxes on step 1, drawn again after each key (the sheet itself stays put) */
+function xferBoxes(){
+  var f=S.xf||{}, tv=document.getElementById('xf_tov'), av=document.getElementById('xf_av'), tn=document.getElementById('xf_ton');
+  if (tv) { tv.textContent=f.to||'01xxxxxxxxx'; tv.classList.toggle('ph', !f.to); }
+  if (tn) { var nm=xMobile(f.to)?xferName(f.to):''; tn.textContent=nm; tn.style.display=nm?'':'none'; }
+  if (av) { av.textContent=f.a?fmt(+f.a):'0'; av.classList.toggle('ph', !f.a); }
+  var tb=document.getElementById('xf_tob'), ab=document.getElementById('xf_ab');
+  if (tb) tb.classList.toggle('on', S.xfF==='to'); if (ab) ab.classList.toggle('on', S.xfF==='a');
+  var ch=document.getElementById('xf_chips');
+  if (ch && ch.dataset.f!==S.xfF) {
+    ch.dataset.f=S.xfF;
+    var hc=S.xfF==='to'
+      ? xferPeople().map(function(r){ return '<button type="button" class="chip" data-act="xto" data-n="'+esc(r.to)+'">'+(r.name?'<b>'+esc(r.name)+'</b> ':'')+'<span class="num">'+esc(r.to)+'</span></button>'; }).join('')
+      : [50,100,200,500,1000,2000].map(function(v){ return '<button type="button" class="chip num" data-act="xamt" data-v="'+v+'">'+fmt(v)+'</button>'; }).join('');
+    ch.innerHTML=hc; ch.style.display=hc?'':'none';
+  }
+}
+/* the name saved for a number, or the one in Vodafone's SMS */
+function xferName(to){
+  var t=(D.txs||[]).filter(function(x){ return x.phone===to && x.name && x.name!==to; })[0];
+  return t?t.name:'';
+}
+/* the last numbers money went to (transfers from the app and Vodafone's SMS), newest first */
+function xferPeople(){
+  var seen={}, out=[];
+  var add=function(to, at){ to=xMobile(to); if (!to || seen[to]) return; seen[to]=1; out.push({to:to, at:at||0, name:xferName(to)}); };
+  ((X().list)||[]).forEach(function(r){ add(r.to, r.at); });
+  (D.txs||[]).filter(function(t){ return t.type==='out' && t.phone && (t.kind||'تحويل')==='تحويل'; }).forEach(function(t){ add(t.phone, t.time); });
+  return out.sort(function(a,b){ return b.at-a.at; }).slice(0,6);
 }
 /* which line: "خط 1" when the phone has two Vodafone Cash wallets, else the wallet's name */
 function xferLineName(a){ var n=(X().accounts||[]).length>1 && a.n ? 'خط '+a.n : ''; return n ? 'فودافون كاش · '+n : a.label; }
 function xferPick(accs, acc){
   if (accs.length<2) return '<span class="small mute">من '+esc(acc.label)+(acc.own?' <span class="num">'+esc(acc.own)+'</span>':'')+'</span>';
-  return '<div class="field"><label>هتحوّل من أنهي خط؟</label><div class="grid2">'+accs.map(function(n){
-    return '<button class="wcard'+(n.w===acc.w?' sel':'')+'" data-act="xacc" data-w="'+esc(n.w)+'" aria-pressed="'+(n.w===acc.w)+'">'+
-      '<b style="font-size:16px">'+(n.n?'خط '+esc(n.n):esc(n.label))+'</b>'+
-      (n.own?'<span class="xs mute num" style="text-align:right">'+esc(n.own)+'</span>':'')+
-      (n.bal!=null?'<span class="small num" style="text-align:right">'+fmt2(n.bal)+'</span>':'')+
-      (n.can!=null?'<span class="can">يحوّل دلوقتي '+fmt(n.can)+'</span>':'')+'</button>';
-  }).join('')+'</div></div>';
+  return '<div class="xseg" role="group" aria-label="هتحوّل من أنهي خط">'+accs.map(function(n){
+    return '<button type="button" class="'+(n.w===acc.w?'on':'')+'" data-act="xacc" data-w="'+esc(n.w)+'" aria-pressed="'+(n.w===acc.w)+'">'+
+      '<b>'+(n.n?'خط '+esc(n.n):esc(n.label))+'</b>'+(n.bal!=null?' <span class="num xs">'+fmt(n.bal)+'</span>':'')+'</button>';
+  }).join('')+'</div>';
 }
 /* the PIN, typed on our own number pad: kept here only until it's sent */
 var PIN='';
 function pinDots(){ var n=Math.max(6,PIN.length), h=''; for (var i=0;i<n;i++) h+='<i'+(i<PIN.length?' class="on"':'')+'></i>'; return h; }
 function pinShow(){ var d=document.getElementById('xf_dots'); if (d) d.innerHTML=pinDots(); }
 function xferRead(){
-  var g=function(id){var e=document.getElementById(id); return e?e.value.trim():'';};
-  var acc=xferAcc(), w=acc&&acc.w;
-  S.xf={w:w, to:g('xf_to'), a:g('xf_a'), pin:PIN};
+  var acc=xferAcc(), o=S.xf||{};
+  S.xf={w:acc&&acc.w, to:o.to||'', a:o.a||'', pin:PIN};
   return S.xf;
 }
-function xferCheck(f){
+/* [withPin]: the last step (the PIN is typed after the number and the amount are checked) */
+function xferCheck(f, withPin){
   var to=xMobile(f.to), a=digits(f.a).replace(/,/g,'');
-  if (!to) return 'اكتب رقم موبايل مصري صح';
+  if (!to) return 'اكتب رقم موبايل مصري صح (11 رقم بيبدأ بـ 01)';
   if (!/^[0-9]+$/.test(a) || +a<1 || +a>60000) return 'المبلغ جنيهات صحيحة من 1 لـ 60,000';
-  if (!/^[0-9]{4,8}$/.test(f.pin)) return 'الرقم السري أرقام بس';
+  if (withPin && !/^[0-9]{4,8}$/.test(f.pin)) return 'اكتب الرقم السري بتاع فودافون كاش';
   f.to=to; f.a=String(+a); return '';
+}
+/* one key on our number pad */
+function xKey(d){
+  if (S.xfAsk) { if (d==='del') PIN=PIN.slice(0,-1); else if (d==='clr') PIN=''; else if (PIN.length<8) PIN+=d; pinShow(); return; }
+  var f=S.xf||(S.xf={w:(xferAcc()||{}).w}), k=S.xfF==='a'?'a':'to', v=String(f[k]||'');
+  if (d==='del') v=v.slice(0,-1);
+  else if (d==='clr') v='';
+  else if (k==='to') { if (v.length<11) v+=d; }
+  else if (v.length<5 && !(v==='' && d==='0')) v+=d;
+  f[k]=v;
+  // the number is complete: on to the amount
+  if (k==='to' && d!=='del' && d!=='clr' && xMobile(v)) S.xfF='a';
+  xferBoxes();
 }
 
 function holdSteps(){
@@ -1211,7 +1286,7 @@ document.addEventListener('click', function(e){
     case 'callperm': if (B.askCallPerm) B.askCallPerm(); break;
     case 'accset': S.accTried=true; if (B.openAccessibility) B.openAccessibility(); break;
     case 'xfer':
-      S.xfAsk=false; PIN='';
+      S.xfAsk=false; PIN=''; S.xfF=null;
       // from a wallet's screen, or with one wallet picked on the home screen: that wallet's line
       var pre=el.dataset.w || (S.screen==='home' && S.filter!=='all' ? S.filter : '');
       if (!(X().accounts||[]).some(function(n){return n.w===pre})) pre=S.xf&&S.xf.w;
@@ -1224,16 +1299,21 @@ document.addEventListener('click', function(e){
       if (!VIEW && B.copyText) B.copyText(rcText(tc));
       else if (navigator.clipboard) navigator.clipboard.writeText(rcText(tc)).then(function(){toast('اتنسخ')}, function(){toast('مقدرتش أنسخ')});
       break;
-    case 'pin': if (PIN.length<8) PIN+=el.dataset.d; pinShow(); break;
-    case 'pindel': PIN=PIN.slice(0,-1); pinShow(); break;
+    case 'xk': xKey(el.dataset.d); break;
+    case 'xkdel': xKey('del'); break;
+    case 'xkclr': xKey('clr'); break;
+    case 'xfield': S.xfF=el.dataset.f; xferBoxes(); break;
+    case 'xto': xferRead(); S.xf.to=el.dataset.n; S.xfF='a'; xferBoxes(); break;
+    case 'xamt': xferRead(); S.xf.a=el.dataset.v; xferBoxes(); break;
     case 'xacc': xferRead(); S.xf.w=el.dataset.w; xferSheet(); break;
     case 'xnext':
-      var xf=xferRead(), bad=xferCheck(xf);
-      if (bad) { toast(bad); break; }
-      S.xfAsk=true; xferSheet(); break;
-    case 'xback': S.xfAsk=false; xferSheet(); break;
+      var xf=xferRead(), bad=xferCheck(xf, false);
+      if (bad) { toast(bad); if (!xMobile(xf.to)) { S.xfF='to'; xferBoxes(); } break; }
+      S.xfAsk=true; PIN=''; xferSheet(); break;
+    case 'xback': S.xfAsk=false; PIN=''; xferSheet(); break;
     case 'xgo':
       if (!S.xf) break;
+      S.xf.pin=PIN; var gbad=xferCheck(S.xf, true); if (gbad) { toast(gbad); break; }
       var gb=document.getElementById('xgo'); if (gb) { gb.disabled=true; gb.textContent=VIEW?'بيبعت…':'بيطلب الكود…'; }
       B.sendXfer(JSON.stringify({w:S.xf.w,to:S.xf.to,a:S.xf.a,pin:S.xf.pin}));
       S.xf.pin=''; PIN=''; break;
