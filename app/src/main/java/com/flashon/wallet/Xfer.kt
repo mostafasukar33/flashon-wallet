@@ -56,7 +56,7 @@ object Xfer {
     private const val NOTE = 7100
     private const val TIMEOUT = 75_000L
     /** How long a transfer waits for a phone locked with a password to be opened, before anything is dialed. */
-    private const val LOCK_WAIT = 5 * 60_000L
+    private const val LOCK_WAIT = 2 * 60_000L
     /** How long it waits for each of Vodafone's answers when it talks with no screen. */
     private const val QUIET_WAIT = 40_000L
     private const val KEEP = 20
@@ -76,6 +76,8 @@ object Xfer {
         @Volatile var unlockTried = false
         /** The app opened the lock itself for it: the phone is locked again when the transfer is over. */
         @Volatile var relock = false
+        /** Times it looked for the lock screen's keys again after finding none (nothing typed, so it's safe). */
+        @Volatile var unlockLooks = 0
         @Volatile var seen = false
         @Volatile var done = false
         /** Talking to Vodafone with no screen ([Quiet]): the phone is locked with a password. */
@@ -430,22 +432,43 @@ object Xfer {
     private fun autoUnlock(app: Context, j: Job) {
         if (job !== j || j.done || !j.waitOpen || j.unlockTried) return
         j.unlockTried = true
-        j.log("بيكتب رقم قفل الشاشة لوحده")
+        j.log("بيدوّر على أزرار شاشة القفل" + if (j.unlockLooks > 0) " تاني" else "")
         Unlock.type(app) { r ->
+            if (job !== j || j.done) return@type
+            // a lock that didn't open by itself ends the transfer now (nothing went to Vodafone): no minutes of waiting
             when (r) {
-                "typed" -> { j.relock = true; main.postDelayed({
-                    if (job === j && !j.done && j.waitOpen && secureLocked(app)) {
-                        j.relock = false
-                        Unlock.failed(app)
-                        j.log("كتب رقم قفل الشاشة والموبايل فضل مقفول، فاتمسح ومش هيتكتب تاني لحد ما تحفظه من جديد")
-                        Thread { record(Store(app), j.id, JSONObject().put("msg", "رقم قفل شاشة الأندرويد المحفوظ طلع غلط، افتحه بإيدك")); refresh(app) }.start()
-                        XferActivity.update()
-                    }
-                }, 6000) }
-                "nokeys" -> j.log("ملقاش أزرار شاشة القفل فمكتبش حاجة، افتحه بإيدك (${Unlock.lastLook})")
-                else -> j.log("«التحويل التلقائي» مش شغال فمقدرش يفتح القفل، افتحه بإيدك")
+                "typed" -> {
+                    j.relock = true
+                    j.log("كتب رقم قفل الشاشة (${Unlock.lastHow})")
+                    live(app, j, "كتب رقم قفل شاشة الأندرويد لوحده، ومستني يتفتح. لسه مفيش حاجة اتبعتت لفودافون")
+                    main.postDelayed({
+                        if (job === j && !j.done && j.waitOpen && secureLocked(app)) {
+                            j.relock = false
+                            Unlock.failed(app)
+                            j.log("الأندرويد فضل مقفول بعد ما كتبه")
+                            end(app, j, "fail", "كتب رقم قفل الشاشة المحفوظ والأندرويد فضل مقفول، فاتمسح ومش هيتكتب تاني لحد ما تحفظه من جديد (الإعدادات ← «افتح قفل الشاشة لوحده»). مفيش حاجة اتبعتت لفودافون")
+                        }
+                    }, 6000)
+                }
+                "nokeys" -> {
+                    j.log("ملقاش أزرار شاشة القفل فمكتبش حاجة (${Unlock.lastLook})")
+                    // nothing was typed, so one more look is safe: the lock screen asked for again, then searched again
+                    if (j.unlockLooks < 1) {
+                        j.unlockLooks++; j.unlockTried = false
+                        live(app, j, "ملقاش أزرار شاشة القفل، بيحاول تاني. لسه مفيش حاجة اتبعتت لفودافون")
+                        XferActivity.askUnlock()
+                        main.postDelayed({ autoUnlock(app, j) }, 1500)
+                    } else end(app, j, "fail", "«محافظي» ملقاش أزرار شاشة القفل علشان يفتحه لوحده، فمفيش حاجة اتبعتت لفودافون. ${Unlock.lastLook}")
+                }
+                else -> end(app, j, "fail", "«التحويل التلقائي» مش شغال أو رقم قفل الشاشة مش محفوظ، فمقدرش يفتح القفل لوحده. مفيش حاجة اتبعتت لفودافون")
             }
         }
+    }
+
+    /** The steps so far go to the list (and the iPhone) now, not only when the transfer is over. */
+    private fun live(app: Context, j: Job, msg: String) {
+        val steps = JSONArray(synchronized(j.trace) { j.trace.toList() })
+        Thread { record(Store(app), j.id, JSONObject().put("msg", msg).put("trace", steps)); refresh(app) }.start()
     }
 
     /** The phone was opened (from [waitOpen], or right away from our screen's unlock prompt): dial now. */
@@ -905,6 +928,8 @@ class XferActivity : Activity() {
         fun close() { cur?.get()?.let { a -> a.runOnUiThread { a.finish() } } }
         /** The phone was opened: the screen says it's transferring now. */
         fun update() { cur?.get()?.let { a -> a.runOnUiThread { a.show() } } }
+        /** Asks Android for the lock screen again (the first time its keys weren't found). */
+        fun askUnlock() { cur?.get()?.let { a -> a.runOnUiThread { a.unlock() } } }
     }
 
     private var text: TextView? = null

@@ -97,8 +97,9 @@ object Unlock {
             val pad = keys.all { it in '0'..'9' } && keys.distinct().all { d -> digitKey(svc, d) != null }
             val field = if (pad) null else passwordField(svc)
             when {
-                pad -> tapDigits(svc, pin, 0) { enter(svc); done("typed") }
+                pad -> { lastHow = "داس أزرار الأرقام"; tapDigits(svc, pin, 0) { enter(svc); done("typed") } }
                 field != null -> {
+                    lastHow = "كتب في خانة الباسورد"
                     val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, pin) }
                     field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
                     main.postDelayed({
@@ -116,6 +117,9 @@ object Unlock {
 
     /** What the lock screen looked like when no keys were found, for the step-by-step list (never the PIN). */
     @Volatile var lastLook = ""
+        private set
+    /** How it typed the lock PIN the last time: on the keys, or in the password box. */
+    @Volatile var lastHow = ""
         private set
 
     /** The windows it could see, with how many items, digit keys and password boxes each had: "systemui:84/0/0". */
