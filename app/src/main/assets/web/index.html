@@ -916,7 +916,7 @@ function xferSheet(){
   } else if (!x.ready) h+='<div class="alert mid"><b>قبل أول تحويل</b>'+xferSteps()+'</div>';
   // step 2: what goes out, big, and the PIN on the same big keypad (no iPhone keyboard anywhere)
   if (S.xfAsk) {
-    var who=xferName(f.to);
+    var who=xferWho(f.to);
     h+='<div class="xsum"><span class="mute">هيتحوّل</span><b class="xbig"><span class="num">'+fmt(+f.a)+'</span> <small>جنيه</small></b>'+
       '<span>لـ <b class="num">'+esc(f.to)+'</b>'+(who?' · '+esc(who):'')+'</span>'+
       '<span class="small mute">من '+esc(xferLineName(acc))+(acc.own?' <span class="num">'+esc(acc.own)+'</span>':'')+' · الرسوم بتتخصم زي العادي</span>'+
@@ -951,18 +951,49 @@ function xPad(){
 function xferBoxes(){
   var f=S.xf||{}, tv=document.getElementById('xf_tov'), av=document.getElementById('xf_av'), tn=document.getElementById('xf_ton');
   if (tv) { tv.textContent=f.to||'01xxxxxxxxx'; tv.classList.toggle('ph', !f.to); }
-  if (tn) { var nm=xMobile(f.to)?xferName(f.to):''; tn.textContent=nm; tn.style.display=nm?'':'none'; }
+  if (tn) { var nm=xMobile(f.to)?xferWho(f.to):''; tn.textContent=nm; tn.style.display=nm?'':'none'; }
   if (av) { av.textContent=f.a?fmt(+f.a):'0'; av.classList.toggle('ph', !f.a); }
   var tb=document.getElementById('xf_tob'), ab=document.getElementById('xf_ab');
   if (tb) tb.classList.toggle('on', S.xfF==='to'); if (ab) ab.classList.toggle('on', S.xfF==='a');
+  if (S.xfF!=='to') { var bx=document.getElementById('xf_book'); if (bx) bx.remove(); }
   var ch=document.getElementById('xf_chips');
   if (ch && ch.dataset.f!==S.xfF) {
     ch.dataset.f=S.xfF;
     var hc=S.xfF==='to'
-      ? xferPeople().map(function(r){ return '<button type="button" class="chip" data-act="xto" data-n="'+esc(r.to)+'">'+(r.name?'<b>'+esc(r.name)+'</b> ':'')+'<span class="num">'+esc(r.to)+'</span></button>'; }).join('')
+      ? '<button type="button" class="chip" data-act="xbook">📒 من جهات الاتصال</button>'+xferPeople().map(function(r){ return '<button type="button" class="chip" data-act="xto" data-n="'+esc(r.to)+'">'+(r.name?'<b>'+esc(r.name)+'</b> ':'')+'<span class="num">'+esc(r.to)+'</span></button>'; }).join('')
       : [50,100,200,500,1000,2000].map(function(v){ return '<button type="button" class="chip num" data-act="xamt" data-v="'+v+'">'+fmt(v)+'</button>'; }).join('');
     ch.innerHTML=hc; ch.style.display=hc?'':'none';
   }
+}
+/* the name for a number: saved in «محافظي», in Vodafone's SMS, or picked from the iPhone's contacts just now */
+function xferWho(to){ return xferName(to) || (S.xfBook && S.xfBook.to===to ? S.xfBook.name : ''); }
+/*
+ * The iPhone's own contacts. Where Safari has the Contact Picker (navigator.contacts) it opens the list in one tap and
+ * the number comes back (only the one picked; nothing else is read). Where it doesn't (it's a Safari feature flag),
+ * a phone-number box with autocomplete="tel" comes up: the iPhone shows «Contacts» above the keyboard to pick from.
+ */
+function xferBook(){
+  if (navigator.contacts && navigator.contacts.select) {
+    navigator.contacts.select(['name','tel'], {multiple:false}).then(function(list){
+      var c=list&&list[0]; if (!c) return;
+      var tels=(c.tel||[]).map(function(t){ return xMobile(t); }).filter(Boolean);
+      if (!tels.length) { toast('الاسم ده مفيهوش رقم موبايل مصري'); return; }
+      xferRead(); S.xf.to=tels[0]; S.xfBook={to:tels[0], name:String((c.name||[])[0]||'').trim()}; S.xfF='a'; xferBoxes();
+    }).catch(function(){ xferBookField(); });
+    return;
+  }
+  xferBookField();
+}
+function xferBookField(){
+  var box=document.getElementById('xf_book');
+  if (!box) {
+    var ch=document.getElementById('xf_chips'); if (!ch) return;
+    box=document.createElement('div'); box.id='xf_book'; box.className='col'; box.style.gap='6px';
+    box.innerHTML='<input type="tel" id="xf_bookin" name="phone" autocomplete="tel" dir="ltr" class="num" placeholder="اختار من جهات الاتصال" style="border:1.5px solid var(--ink);border-radius:12px;min-height:46px;padding:0 12px;font-size:18px;background:#fff">'+
+      '<span class="xs mute" style="line-height:1.6">فوق الكيبورد دوس على «جهات الاتصال» 👤 (Contacts) واختار الاسم، أو اكتب الرقم.<br>علشان القايمة تفتح على طول من غير كيبورد: الإعدادات (Settings) ← التطبيقات (Apps) ← سفاري (Safari) ← متقدم (Advanced) ← Feature Flags ← شغّل «Contact Picker API».</span>';
+    ch.parentNode.insertBefore(box, ch.nextSibling);
+  }
+  var i=document.getElementById('xf_bookin'); i.value=''; i.focus();
 }
 /* the name saved for a number, or the one in Vodafone's SMS */
 function xferName(to){
@@ -1299,6 +1330,7 @@ document.addEventListener('click', function(e){
       if (!VIEW && B.copyText) B.copyText(rcText(tc));
       else if (navigator.clipboard) navigator.clipboard.writeText(rcText(tc)).then(function(){toast('اتنسخ')}, function(){toast('مقدرتش أنسخ')});
       break;
+    case 'xbook': xferBook(); break;
     case 'xk': xKey(el.dataset.d); break;
     case 'xkdel': xKey('del'); break;
     case 'xkclr': xKey('clr'); break;
@@ -1414,6 +1446,7 @@ var qT;
 document.addEventListener('input', function(e){
   if(e.target.id==='smsText'){ S.draft=e.target.value; grow(e.target); return; }
   if(e.target.id==='smsTo'){ S.toDraft=e.target.value; return; }
+  if(e.target.id==='xf_bookin'){ var bn=xMobile(e.target.value); if (bn) { xferRead(); S.xf.to=bn; S.xfF='a'; e.target.blur(); var bx=document.getElementById('xf_book'); if (bx) bx.remove(); xferBoxes(); } return; }
   if(e.target.id!=='q') return;
   S.q=e.target.value; clearTimeout(qT);
   qT=setTimeout(function(){ var l=document.getElementById('list'); if(l) l.innerHTML=txList(filteredTx()); },120);

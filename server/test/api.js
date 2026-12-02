@@ -340,6 +340,18 @@ function wsOpen(port, path, tok) {
     // الأندرويد مش على الخط (شاشته مطفية): بعد الطلب الآيفون بيعرض رسالة الصحيان جاهزة
     await pg.evaluate(() => App.reload()); await pg.waitForTimeout(800);
     await pg.click('[data-act=xfer]'); await pg.waitForTimeout(300);
+    // the iPhone's contacts: where Safari has no Contact Picker, a phone box comes up for the iPhone's own «Contacts»
+    eq('زرار جهات الاتصال ظاهر', await pg.locator('#sheet [data-act=xbook]').count(), 1);
+    await pg.click('#sheet [data-act=xbook]'); await pg.waitForTimeout(150);
+    eq('من غير Contact Picker بتظهر خانة رقم بجهات الاتصال', await pg.getAttribute('#xf_bookin', 'autocomplete'), 'tel');
+    await pg.fill('#xf_bookin', '+20 101 234 5678'); await pg.waitForTimeout(150);
+    eq('… والرقم اللي اختاره بيتكتب ويروح على المبلغ', [await pg.innerText('#xf_tov'), await pg.evaluate(() => document.getElementById('xf_ab').classList.contains('on')), await pg.locator('#xf_book').count()].join('/'), '01012345678/true/0');
+    // with the Contact Picker (Safari's flag on): one tap, the number and the name come back
+    await pg.evaluate(() => Object.defineProperty(navigator, 'contacts', {configurable: true, value: {select: () => Promise.resolve([{name: ['مصطفى'], tel: ['+20 100 517 4644']}])}}));
+    await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.click('#sheet [data-act=xbook]'); await pg.waitForTimeout(200);
+    eq('من Contact Picker: الرقم والاسم', await pg.innerText('#xf_tov') + '/' + await pg.innerText('#xf_ton'), '01005174644/مصطفى');
+    await pg.evaluate(() => delete navigator.contacts);
+    await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.waitForTimeout(100);
     // the last number money went to is one tap away
     eq('آخر رقم اتحوّلّه ظاهر زرار', await pg.locator('#sheet [data-act=xto][data-n="01012345678"]').count(), 1);
     await pg.click('#sheet [data-act=xto][data-n="01012345678"]'); await keys('20');
