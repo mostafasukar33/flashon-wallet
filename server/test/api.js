@@ -315,11 +315,13 @@ function wsOpen(port, path, tok) {
     // الإيصال: من رسالة فودافون نفسها، والرصيد مستخبي
     eq('بيقول إن رسالة فودافون أكدته', (await pg.innerText('body')).includes('اتأكد برسالة فودافون'), true);
     await pg.click('#list ~ * [data-act=receipt], [data-act=receipt]'); await pg.waitForTimeout(500);
-    const rc = await pg.innerText('#sheet');
-    eq('الإيصال فيه المبلغ ورقم العملية', rc.includes('750.00') && rc.includes('0288885599000'), true);
+    // the receipt shows as its picture; Vodafone's SMS text is under it (folded)
+    const rc = await pg.evaluate(() => document.getElementById('sheet').textContent);
+    eq('الإيصال فيه المبلغ ورقم العملية', rc.includes('750') && rc.includes('0288885599000'), true);
     eq('… والرصيد مستخبي', rc.includes('7962') || rc.includes('7,962'), false);
     await pg.waitForFunction(() => { const b = document.getElementById('rcshare'); return b && !b.disabled; }, null, {timeout: 8000}).catch(() => {});
     eq('صورة الإيصال جاهزة', await pg.evaluate(() => !document.getElementById('rcshare').disabled), true);
+    eq('الإيصال معروض صورة في الشاشة', await pg.evaluate(() => { const i = document.querySelector('#rcimg img'); return !!i && i.src.startsWith('data:image/png;base64,') && i.src.length > 20000; }), true);
     await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-receipt.png'});
     await pg.click('#rcshare'); await pg.waitForTimeout(500);
     const src = await pg.getAttribute('#sheet img', 'src').catch(() => null);

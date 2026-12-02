@@ -127,13 +127,8 @@ html.view [data-act=settings],html.view [data-act=dl],html.view [data-act=rename
 .field input[type=tel]{border:1px solid var(--line2);border-radius:10px;min-height:48px;padding:0 12px;font-size:17px;background:#fff;width:100%}
 details.old{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 details.old summary{font-weight:700;font-size:15px;min-height:32px;cursor:pointer}
-.rcpt{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
-.rcpt .top{background:var(--blue);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
-.rcpt .top b{font-size:17px}
-.rcpt .body{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
-.rcpt .amt{font-size:30px;font-weight:700;text-align:center;padding:4px 0 8px;border-bottom:1px dashed var(--line2)}
-.rcpt .row{font-size:14px}
-.rcpt .row span:first-child{color:var(--mute)}
+.rcimg{background:#F2F2F2;border:1px solid var(--line);border-radius:16px;overflow:hidden;min-height:240px;display:flex;align-items:center;justify-content:center}
+.rcimg img{width:100%;display:block}
 .pindots{display:flex;gap:12px;justify-content:center;direction:ltr;padding:8px 0}
 .pindots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line2);display:block}
 .pindots i.on{background:var(--ink);border-color:var(--ink)}
@@ -691,21 +686,33 @@ function rcRows(t){
   return rows;
 }
 function rcTitle(t){ return t.type==='in'?'إيصال استلام':'إيصال '+(t.kind||'تحويل'); }
+// the big line and the word under the amount, by what the money did
+function rcHead(t){
+  if (t.type==='in') return ['تم الاستلام بنجاح','مبلغ الاستلام'];
+  var k=t.kind||'تحويل', m={'تحويل':['تم التحويل بنجاح','مبلغ التحويل'],'دفع':['تم الدفع بنجاح','مبلغ الدفع'],'سحب':['تم السحب بنجاح','مبلغ السحب'],'شراء':['تم الشراء بنجاح','مبلغ الشراء']};
+  return m[k]||['تمت العملية بنجاح','المبلغ'];
+}
+// pounds the way Vodafone writes them: "3400", "12.50"
+function rcAmt(n){ if(n==null||isNaN(n)) return '—'; var r=Math.round(n*100)/100; return (Math.abs(r%1)>0.001?r.toFixed(2):String(r))+' جنيه'; }
+var RC_MON=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function rcDate(ms){ var d=new Date(ms), p=function(v){return (v<10?'0':'')+v}; return p(d.getDate())+' '+RC_MON[d.getMonth()]+'\u200E '+d.getFullYear()+'  '+p(d.getHours())+':'+p(d.getMinutes()); }   // \u200E: the numbers after the month stay in order
 function receiptSheet(id){
   var t=txOf(id); if(!t){ toast('رسالة فودافون لسه موصلتش'); return; }
   if (RC.id!==id) { RC.id=id; RC.url=null; }
-  var h='<div class="rcpt"><div class="top"><b>'+esc(rcTitle(t))+'</b><span class="small">محافظي</span></div><div class="body">'+
-    '<div class="amt num '+(t.type==='in'?'in':'out')+'">'+fmt2(t.amount)+' ج</div>'+
-    rcRows(t).map(function(r){ return '<div class="row"><span>'+esc(r[0])+'</span><span style="text-align:left">'+esc(r[1])+'</span></div>'; }).join('')+
-    '<span class="xs mute" style="margin-top:4px">رسالة فودافون كاش زي ما وصلت:</span><div class="msg">'+esc(rcBody(t))+'</div></div></div>'+
+  // the picture itself is the preview: what shows here is what goes out
+  var h='<div class="rcimg" id="rcimg"><span class="small mute">بيجهز الإيصال…</span></div>'+
     '<label class="switch"><span style="font-size:15px">اخفي رصيدي من الإيصال</span><input type="checkbox" id="rc_hide"'+(RC.hide?' checked':'')+'></label>'+
     '<div class="grid2"><button class="btn main" data-act="rcshare" id="rcshare"'+(VIEW?' disabled':'')+'>'+(VIEW?'بيجهز…':'ابعته صورة')+'</button>'+
     (VIEW?'<button class="btn ghost" data-act="rccopy">انسخ النص</button>':'<button class="btn ghost" data-act="rcsave">احفظه في الصور</button>')+'</div>'+
-    (VIEW?'':'<button class="btn ghost" data-act="rccopy">انسخ نص الرسالة</button>');
+    (VIEW?'':'<button class="btn ghost" data-act="rccopy">انسخ نص الرسالة</button>')+
+    '<details class="old"><summary>رسالة فودافون كاش زي ما وصلت</summary><div class="msg" style="margin-top:8px">'+esc(rcBody(t))+'</div></details>';
   openSheet(h);
   // the picture is ready before the tap (the iPhone shares only straight from a tap)
-  receiptImage(t).then(function(u){ if (RC.id!==id) return; RC.url=u; var b=document.getElementById('rcshare'); if (b) { b.disabled=false; b.textContent=VIEW?'ابعته أو احفظه':'ابعته صورة'; } })
-    .catch(function(){ var b=document.getElementById('rcshare'); if (b) b.textContent='مقدرتش أعمل الصورة'; });
+  receiptImage(t).then(function(u){
+    if (RC.id!==id) return; RC.url=u;
+    var im=document.getElementById('rcimg'); if (im) im.innerHTML='<img src="'+u+'" alt="'+esc(rcTitle(t))+'">';
+    var b=document.getElementById('rcshare'); if (b) { b.disabled=false; b.textContent=VIEW?'ابعته أو احفظه':'ابعته صورة'; } })
+    .catch(function(){ var b=document.getElementById('rcshare'); if (b) b.textContent='مقدرتش أعمل الصورة'; var im=document.getElementById('rcimg'); if (im) im.innerHTML='<span class="small mute">مقدرتش أعمل الصورة</span>'; });
 }
 function rcText(t){ return rcTitle(t)+'\n'+fmt2(t.amount)+' ج\n'+rcRows(t).map(function(r){return r[0]+': '+r[1]}).join('\n')+'\n\n'+rcBody(t); }
 function wrapLines(x, text, maxW){
@@ -714,38 +721,70 @@ function wrapLines(x, text, maxW){
     out.push(line);
   }); return out;
 }
-/* the receipt as a picture, drawn here (same font as the app) */
+/*
+ * The receipt as a picture, drawn here (same font as the app), laid out like the wallet's own transfer receipt:
+ * the amount big in the middle, a card for who sent and who got it, one for the fees and the total, one for the
+ * time and the transaction number. No operator logo: it's «محافظي»'s receipt made from Vodafone's SMS, and says so.
+ */
 function receiptImage(t){
   var load = document.fonts && document.fonts.load ? Promise.all(['400','600','700'].map(function(w){ return document.fonts.load(w+' 40px Plex'); })) : Promise.resolve();
   return load.catch(function(){}).then(function(){
-    var W=1080, P=64, F='Plex, sans-serif', rows=rcRows(t), body=rcBody(t), isIn=t.type==='in';
-    var c=document.createElement('canvas'), x=c.getContext('2d');
-    x.font='400 34px '+F; var lines=wrapLines(x, body, W-2*P-56);
-    var rowH=84, H=170+190+rows.length*rowH+70+lines.length*54+90+110;
-    c.width=W; c.height=H; x=c.getContext('2d'); x.direction='rtl'; x.textBaseline='middle';
-    x.fillStyle='#F4F5F2'; x.fillRect(0,0,W,H);
-    x.fillStyle='#1E5AA8'; x.fillRect(0,0,W,170);
-    x.fillStyle='#fff'; x.textAlign='right'; x.font='700 52px '+F; x.fillText(rcTitle(t), W-P, 86);
-    x.textAlign='left'; x.font='600 36px '+F; x.fillStyle='#D6E3F5'; x.fillText('محافظي', P, 86);
-    var y=170;
-    x.fillStyle=isIn?'#0B6B3F':'#A33A1E'; x.textAlign='center'; x.direction='rtl'; x.font='700 96px '+F; x.fillText(fmt2(t.amount)+' ج', W/2, y+100);
-    x.strokeStyle='#D9DBD5'; x.setLineDash([12,10]); x.lineWidth=3; x.beginPath(); x.moveTo(P,y+180); x.lineTo(W-P,y+180); x.stroke(); x.setLineDash([]);
-    y+=190;
-    rows.forEach(function(r){
-      x.direction='rtl'; x.textAlign='right'; x.font='400 34px '+F; x.fillStyle='#555A60'; x.fillText(r[0], W-P, y+rowH/2);
-      var v=r[1], latin=/^[0-9+ .,:\-]+$/.test(v); x.direction=latin?'ltr':'rtl'; x.textAlign='left'; x.font='600 36px '+F; x.fillStyle='#16181B';
-      var maxV=W-2*P-260; while (x.measureText(v).width>maxV && v.length>4) v=v.slice(0,-2);
-      x.fillText(v, P, y+rowH/2);
-      x.strokeStyle='#E3E5DF'; x.lineWidth=2; x.beginPath(); x.moveTo(P,y+rowH); x.lineTo(W-P,y+rowH); x.stroke();
-      y+=rowH;
+    var W=1080, P=40, IN=48, F='Plex, sans-serif', isIn=t.type==='in', hd=rcHead(t), n=nowOf(t.w);
+    var TEAL='#0E6E80', INK='#111315', GRAY='#8B8E91', SUB='#6E7275', LINE='#E7E7E7';
+    var mine=(n&&n.own)||accLabel(t.w), other=t.phone||'', oname=(t.name&&t.name!==t.phone)?t.name:'';
+    // who: [label, the number, the name under it]
+    var who=isIn?[['من',other||oname||'—',other?oname:''],['إلى',mine,'']]:[['من',mine,''],['إلى',other||oname||(t.kind||'—'),other?oname:'']];
+    var money=[];
+    if (isIn) { if (t.fee>0) money.push(['الرسوم',rcAmt(t.fee)]); money.push(['المبلغ المستلم',rcAmt(t.amount)]); }
+    else { money.push(['الرسوم',rcAmt(t.fee||0)]); money.push(['المبلغ الكلي المستحق',rcAmt((t.amount||0)+(t.fee||0))]); }
+    if (!RC.hide && t.balance!=null) money.push(['رصيدك بعد العملية',fmt2(t.balance)+' جنيه']);
+    // the date written left to right, like the wallet's receipt: «01 ديسمبر 2026  11:17»
+    var when=[['تاريخ العملية',rcDate(t.time),'ltr']]; if (t.ref) when.push(['رقم العملية',t.ref]);
+    var whoH=function(r){ return 44+46+60+(r[2]?52:0)+40; }, rowH=96;
+    var top=620, c1=who.reduce(function(s,r){return s+whoH(r)},0), c2=money.length*rowH+40, c3=when.length*rowH+40;
+    var H=top+c1+36+c2+36+c3+150;
+    var c=document.createElement('canvas'); c.width=W; c.height=H; var x=c.getContext('2d'); x.textBaseline='middle';
+    var card=function(y,h){ x.fillStyle='#fff'; x.beginPath(); if (x.roundRect) x.roundRect(P,y,W-2*P,h,36); else x.rect(P,y,W-2*P,h); x.fill(); };
+    var txt=function(s,X,Y,font,color,align,dir){ x.font=font+' '+F; x.fillStyle=color; x.textAlign=align; x.direction=dir||'rtl'; x.fillText(s,X,Y); };
+    var latin=function(s){ return /^[0-9+ .,:\-]+$/.test(s); };
+    x.fillStyle='#F2F2F2'; x.fillRect(0,0,W,H);
+    // a plain check mark where the receipt's mark goes
+    x.fillStyle=TEAL; x.beginPath(); x.arc(W/2,150,62,0,Math.PI*2); x.fill();
+    x.strokeStyle='#fff'; x.lineWidth=12; x.lineCap='round'; x.lineJoin='round'; x.beginPath(); x.moveTo(W/2-28,152); x.lineTo(W/2-6,174); x.lineTo(W/2+30,128); x.stroke();
+    txt(hd[0], W/2, 300, '400 38px', '#2B2E31', 'center');
+    // "3400 جنيه": the number in teal on the right, the word in black on its left
+    var num=rcAmt(t.amount).replace(' جنيه',''), word='جنيه';
+    x.font='700 150px '+F; var wn=x.measureText(num).width; x.font='700 110px '+F; var ww=x.measureText(word).width;
+    var left=(W-(wn+28+ww))/2;
+    txt(word, left, 432, '700 110px', INK, 'left');
+    txt(num, left+ww+28, 425, '700 150px', TEAL, 'left', 'ltr');
+    txt(hd[1], W/2, 535, '400 36px', GRAY, 'center');
+    // from / to, with a phone mark on the right
+    var y=top; card(y,c1);
+    var R=W-P-IN-110;
+    who.forEach(function(r,i){
+      var y0=y; y+=44;
+      x.strokeStyle=TEAL; x.lineWidth=5; x.beginPath(); if (x.roundRect) x.roundRect(W-P-IN-58,y0+44,52,82,12); else x.rect(W-P-IN-58,y0+44,52,82); x.stroke();
+      x.fillStyle=TEAL; x.beginPath(); x.arc(W-P-IN-32,y0+114,5,0,Math.PI*2); x.fill();
+      txt(r[0], R, y+20, '400 34px', SUB, 'right'); y+=46;
+      var v=r[1]; x.font='700 42px '+F; while (x.measureText(v).width>R-P-IN && v.length>4) v=v.slice(0,-2);
+      txt(v, R, y+30, '700 42px', INK, 'right', latin(v)?'ltr':'rtl'); y+=60;
+      if (r[2]) { var nm=r[2]; x.font='400 38px '+F; while (x.measureText(nm).width>R-P-IN && nm.length>4) nm=nm.slice(0,-2); txt(nm, R, y+24, '400 38px', '#33363A', 'right'); y+=52; }
+      y+=40;
+      if (i<who.length-1) { x.strokeStyle=LINE; x.lineWidth=2; x.beginPath(); x.moveTo(P,y); x.lineTo(W-P,y); x.stroke(); }
     });
-    y+=40; x.direction='rtl'; x.textAlign='right'; x.font='600 30px '+F; x.fillStyle='#555A60'; x.fillText('رسالة فودافون كاش زي ما وصلت', W-P, y);
-    y+=30; var bh=lines.length*54+50;
-    x.fillStyle='#fff'; x.strokeStyle='#E3E5DF'; x.lineWidth=2; x.beginPath(); if (x.roundRect) x.roundRect(P,y,W-2*P,bh,24); else x.rect(P,y,W-2*P,bh); x.fill(); x.stroke();
-    x.fillStyle='#33373C'; x.font='400 34px '+F;
-    lines.forEach(function(l,i){ x.fillText(l, W-P-28, y+50+i*54); });
-    y+=bh+60; x.textAlign='center'; x.font='400 26px '+F; x.fillStyle='#8A8F95';
-    x.fillText('من رسالة فودافون كاش الأصلية · محافظي', W/2, y);
+    // two-column cards: the words on the right, the value on the left
+    var rows=function(list){
+      var h=list.length*rowH+40; card(y,h); var yy=y+20;
+      list.forEach(function(r){
+        txt(r[0], W-P-IN, yy+rowH/2, '400 38px', '#3A3D40', 'right');
+        txt(r[1], P+IN, yy+rowH/2, '700 38px', INK, 'left', r[2]||(latin(r[1])?'ltr':'rtl'));
+        yy+=rowH;
+      });
+      y+=h;
+    };
+    y+=36; rows(money); y+=36; rows(when);
+    txt('إيصال من «محافظي» · من رسالة فودافون كاش', W/2, y+80, '400 28px', GRAY, 'center');
     return c.toDataURL('image/png');
   });
 }
