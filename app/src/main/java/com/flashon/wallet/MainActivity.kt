@@ -528,6 +528,13 @@ class MainActivity : Activity() {
             }.start()
         }
 
+        /** What's copied on this phone, for «📋 لصق» on the transfer screen ("" = nothing, or Android didn't let it). */
+        @JavascriptInterface
+        fun pasteText(): String = try {
+            val cm = getSystemService(android.content.ClipboardManager::class.java)
+            cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString() ?: ""
+        } catch (_: Exception) { "" }
+
         @JavascriptInterface
         fun copyText(text: String) {
             main.post {

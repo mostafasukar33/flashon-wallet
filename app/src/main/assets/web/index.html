@@ -146,7 +146,7 @@ details.old summary{font-weight:700;font-size:15px;min-height:32px;cursor:pointe
 .xchips::-webkit-scrollbar{display:none}
 .xchips .chip{flex:0 0 auto;white-space:nowrap;touch-action:manipulation}
 .xpad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;direction:ltr}
-.xpad button{min-height:50px;border:1px solid var(--line2);border-radius:14px;background:#fff;font-size:26px;font-weight:600;color:var(--ink);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.xpad button{min-height:50px;border:1px solid var(--line2);border-radius:14px;background:#fff;font-size:26px;font-weight:600;color:var(--ink);touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .xpad button.xs{font-size:14px;color:var(--mute)}
 .xpad button:active{background:var(--line)}
 .xsum{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 14px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;line-height:1.5}
@@ -958,9 +958,9 @@ function xferBoxes(){
   if (S.xfF!=='to') { var bx=document.getElementById('xf_book'); if (bx) bx.remove(); }
   var ch=document.getElementById('xf_chips');
   if (ch && ch.dataset.f!==S.xfF) {
-    ch.dataset.f=S.xfF;
+    ch.dataset.f=S.xfF; ch.style.flexWrap='';
     var hc=S.xfF==='to'
-      ? '<button type="button" class="chip" data-act="xbook">📒 من جهات الاتصال</button>'+xferPeople().map(function(r){ return '<button type="button" class="chip" data-act="xto" data-n="'+esc(r.to)+'">'+(r.name?'<b>'+esc(r.name)+'</b> ':'')+'<span class="num">'+esc(r.to)+'</span></button>'; }).join('')
+      ? '<button type="button" class="chip" data-act="xbook">📒 من جهات الاتصال</button><button type="button" class="chip" data-act="xpaste">📋 لصق</button>'+xferPeople().map(function(r){ return '<button type="button" class="chip" data-act="xto" data-n="'+esc(r.to)+'">'+(r.name?'<b>'+esc(r.name)+'</b> ':'')+'<span class="num">'+esc(r.to)+'</span></button>'; }).join('')
       : [50,100,200,500,1000,2000].map(function(v){ return '<button type="button" class="chip num" data-act="xamt" data-v="'+v+'">'+fmt(v)+'</button>'; }).join('');
     ch.innerHTML=hc; ch.style.display=hc?'':'none';
   }
@@ -974,14 +974,48 @@ function xferWho(to){ return xferName(to) || (S.xfBook && S.xfBook.to===to ? S.x
  */
 function xferBook(){
   if (navigator.contacts && navigator.contacts.select) {
-    navigator.contacts.select(['name','tel'], {multiple:false}).then(function(list){
-      var c=list&&list[0]; if (!c) return;
-      var tels=(c.tel||[]).map(function(t){ return xMobile(t); }).filter(Boolean);
-      if (!tels.length) { toast('الاسم ده مفيهوش رقم موبايل مصري'); return; }
-      xferRead(); S.xf.to=tels[0]; S.xfBook={to:tels[0], name:String((c.name||[])[0]||'').trim()}; S.xfF='a'; xferBoxes();
+    // "several": iOS then marks a contact with a tap (and «تم») instead of opening its card, where a tap on a number
+    // with more than one number calls it. The numbers come back here, and a contact with several shows them to pick
+    navigator.contacts.select(['name','tel'], {multiple:true}).then(function(list){
+      if (!list || !list.length) return;
+      var opts=[];
+      list.forEach(function(c){
+        var nm=String((c.name||[])[0]||'').trim();
+        (c.tel||[]).forEach(function(t){ var n=xMobile(t); if (n && !opts.some(function(o){ return o.to===n; })) opts.push({to:n, name:nm}); });
+      });
+      if (!opts.length) toast('مفيش رقم موبايل مصري في اللي اخترته');
+      else if (opts.length===1) xferPicked(opts[0]);
+      else xferChoose(opts);
     }).catch(function(){ xferBookField(); });
     return;
   }
+  xferBookField();
+}
+function xferPicked(o){ xferRead(); S.xf.to=o.to; S.xfBook={to:o.to, name:o.name||''}; S.xfF='a'; xferBoxes(); }
+/* the numbers of the contact picked (it has several): one tap on the one to send to */
+function xferChoose(opts){
+  S.xfOpts=opts; S.xfF='to'; xferBoxes();
+  var ch=document.getElementById('xf_chips'); if (!ch) return;
+  ch.dataset.f='pick'; ch.style.flexWrap='wrap'; ch.style.display='';
+  ch.innerHTML='<span class="small" style="width:100%;font-weight:600">الاسم ده فيه كذا رقم، اختار واحد:</span>'+opts.map(function(o,i){
+    return '<button type="button" class="chip" data-act="xopt" data-i="'+i+'">'+(o.name?'<b>'+esc(o.name)+'</b> ':'')+'<span class="num">'+esc(o.to)+'</span></button>'; }).join('');
+}
+/* what's copied: the first Egyptian mobile number in it, even inside words ("ابعت على 0100 517 4644") */
+function xFindMobile(t){
+  var s=digits(String(t||'')), m, re=/\+?\d[\d\s\-().]{7,}\d/g;
+  while ((m=re.exec(s))) { var n=xMobile(m[0].replace(/[^\d+]/g,'')); if (n) return n; }
+  var w=s.split(/\s+/); for (var i=0;i<w.length;i++) { var k=xMobile(w[i]); if (k) return k; }
+  return null;
+}
+function xferPaste(){
+  var got=function(t){
+    var n=xFindMobile(t);
+    if (!n) { toast(t?'مفيش رقم موبايل مصري في اللي متنسخ':'مفيش حاجة متنسخة'); return; }
+    xferPicked({to:n}); toast('اتلزق '+n);
+  };
+  if (!VIEW && B.pasteText) { got(B.pasteText()); return; }
+  // the iPhone shows its «لصق» (Paste) bubble once: a tap on it lets the page read what's copied
+  if (navigator.clipboard && navigator.clipboard.readText) { navigator.clipboard.readText().then(got, function(){ xferBookField(); toast('دوس مطوّل في الخانة واختار «لصق»'); }); return; }
   xferBookField();
 }
 function xferBookField(){
@@ -1331,8 +1365,10 @@ document.addEventListener('click', function(e){
       else if (navigator.clipboard) navigator.clipboard.writeText(rcText(tc)).then(function(){toast('اتنسخ')}, function(){toast('مقدرتش أنسخ')});
       break;
     case 'xbook': xferBook(); break;
+    case 'xpaste': xferPaste(); break;
+    case 'xopt': var xo=(S.xfOpts||[])[+el.dataset.i]; if (xo) xferPicked(xo); break;
     case 'xk': xKey(el.dataset.d); break;
-    case 'xkdel': xKey('del'); break;
+    case 'xkdel': if (Date.now()-XDEL.at>700) xKey('del'); break;   // a touch already deleted it (pointerdown)
     case 'xkclr': xKey('clr'); break;
     case 'xfield': S.xfF=el.dataset.f; xferBoxes(); break;
     case 'xto': xferRead(); S.xf.to=el.dataset.n; S.xfF='a'; xferBoxes(); break;
@@ -1443,6 +1479,15 @@ function watchCards(){
 }
 document.addEventListener('change', function(e){ if(e.target.id==='month'){ S.month=e.target.value; render(); } if(e.target.id==='rc_hide'){ RC.hide=e.target.checked; RC.url=null; receiptSheet(RC.id); return; } if(e.target.id==='s_xq'){ if (B.setQuiet) B.setQuiet(e.target.checked); toast(e.target.checked?'التحويل والأندرويد مقفول اشتغل':'اتقفل، والتحويل هيستنى الأندرويد يتفتح'); } if(e.target.id==='s_xrm'){ if (B.setXferRemote) B.setXferRemote(e.target.checked); toast(e.target.checked?'التحويل من الآيفون اشتغل':'التحويل من الآيفون اتقفل'); } if(e.target.id==='s_txn'){ B.setTxNotify(e.target.checked); toast(e.target.checked?'هيجيلك إشعار مع كل عملية':'الإشعارات دي اتقفلت'); } });
 var qT;
+var XDEL={t:null, i:null, at:0};
+function xDelStop(){ clearTimeout(XDEL.t); clearInterval(XDEL.i); XDEL.t=XDEL.i=null; }
+document.addEventListener('pointerdown', function(e){
+  var el=e.target.closest && e.target.closest('[data-act=xkdel]'); if (!el) return;
+  XDEL.at=Date.now(); xDelStop(); xKey('del');
+  XDEL.t=setTimeout(function(){ XDEL.i=setInterval(function(){ xKey('del'); }, 70); }, 400);
+});
+['pointerup','pointercancel'].forEach(function(n){ document.addEventListener(n, function(){ if (XDEL.t||XDEL.i) xDelStop(); }, true); });
+document.addEventListener('pointerout', function(e){ if ((XDEL.t||XDEL.i) && e.target.closest && e.target.closest('[data-act=xkdel]')) xDelStop(); }, true);
 document.addEventListener('input', function(e){
   if(e.target.id==='smsText'){ S.draft=e.target.value; grow(e.target); return; }
   if(e.target.id==='smsTo'){ S.toDraft=e.target.value; return; }

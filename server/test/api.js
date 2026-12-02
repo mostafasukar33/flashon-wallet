@@ -350,7 +350,24 @@ function wsOpen(port, path, tok) {
     await pg.evaluate(() => Object.defineProperty(navigator, 'contacts', {configurable: true, value: {select: () => Promise.resolve([{name: ['مصطفى'], tel: ['+20 100 517 4644']}])}}));
     await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.click('#sheet [data-act=xbook]'); await pg.waitForTimeout(200);
     eq('من Contact Picker: الرقم والاسم', await pg.innerText('#xf_tov') + '/' + await pg.innerText('#xf_ton'), '01005174644/مصطفى');
+    // a contact with several numbers: picked as "several" (iOS marks it instead of opening its card, where a tap calls),
+    // and its numbers show here to pick one
+    await pg.evaluate(() => Object.defineProperty(navigator, 'contacts', {configurable: true, value: {select: (p, o) => Promise.resolve(o && o.multiple ? [{name: ['أحمد'], tel: ['01011112222', '+20 155 109 9080', '0223456789']}] : [])}}));
+    await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.click('#sheet [data-act=xbook]'); await pg.waitForTimeout(200);
+    eq('اسم فيه كذا رقم: بيعرض الأرقام (الموبايل بس) تختار منهم', await pg.locator('#sheet [data-act=xopt]').count(), 2);
+    await pg.click('#sheet [data-act=xopt][data-i="1"]'); await pg.waitForTimeout(100);
+    eq('… والرقم اللي اختاره بيتكتب باسمه', await pg.innerText('#xf_tov') + '/' + await pg.innerText('#xf_ton'), '01551099080/أحمد');
     await pg.evaluate(() => delete navigator.contacts);
+    // paste: the number copied, even inside words
+    await pg.evaluate(() => Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {readText: () => Promise.resolve('ابعت على ٠١٠٠ ٥١٧ ٤٦٤٤ ضروري')}}));
+    await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.click('#sheet [data-act=xpaste]'); await pg.waitForTimeout(200);
+    eq('لصق: بيطلّع الرقم من الكلام', await pg.innerText('#xf_tov'), '01005174644');
+    // hold ⌫: one after another, not a tap per digit
+    await pg.click('#sheet [data-act=xfield][data-f=to]');
+    const del = await pg.locator('#sheet [data-act=xkdel]').boundingBox();
+    await pg.mouse.move(del.x + del.width / 2, del.y + del.height / 2); await pg.mouse.down(); await pg.waitForTimeout(1500); await pg.mouse.up();
+    eq('الضغط على ⌫ وسيبه بيمسح الرقم كله', await pg.evaluate(() => document.getElementById('xf_tov').classList.contains('ph')), true);
+    await pg.click('#sheet [data-act=xkdel]'); await pg.waitForTimeout(100);
     await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.waitForTimeout(100);
     // the last number money went to is one tap away
     eq('آخر رقم اتحوّلّه ظاهر زرار', await pg.locator('#sheet [data-act=xto][data-n="01012345678"]').count(), 1);
