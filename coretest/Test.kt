@@ -385,5 +385,18 @@ fun main() {
     check("proof: money in isn't", !Ussd.proves(Parser.parse(in1)!!, "01018064481", 7000.0, in1.time))
     check("proof: transaction number kept", proof.txId == "0288885599000", proof.txId)
 
+    // ---- Vodafone's ad after the transaction isn't the amount (2 Dec: 10 pounds out was read as 1,000) ----
+    val ad = Parser.parse(RawSms("ad", "VF-Cash", """تم تحويل 10 جنيه لرقم 01005174644 مصاريف الخدمة 0 جنيه رصيد حسابك فى فودافون كاش الحالي 17341.81.
+تاريخ العملية 03:53 26-12-02 :
+رقم العملية 026407135680 :
+ حول فلوس لأي محفظة وزود فرصك تكسب قسيمة شراء بقيمة 1000ج! وكمان ممكن يجيلك لحد 100ج كاش باك. http://vf.eg/vfcash?id=money_transfer""", t("2026-12-02T03:53:00+02:00")))
+    check("ad: amount is the transfer's", ad != null && ad.amount == 10.0, ad?.amount)
+    check("ad: the rest still reads", ad != null && ad.type == TxType.OUT && ad.fee == 0.0 && ad.balance == 17341.81 && ad.phone == "01005174644" && ad.txId == "026407135680", ad)
+    check("ad: proves the app's transfer", ad != null && Ussd.proves(ad, "01005174644", 10.0, t("2026-12-02T03:52:30+02:00")))
+    val ad2 = Parser.parse(RawSms("ad2", "VF-Cash", "تم تحويل 10 جنيه لرقم 01005174644 بنجاح. حوّل واكسب قسيمة شراء بقيمة 1000 جنيه", 0))
+    check("ad: no transaction number, still not the prize", ad2?.amount == 10.0, ad2?.amount)
+    val cb = Parser.parse(RawSms("cb", "VF-Cash", "تم إضافة 20 جنيه كاش باك إلى محفظتك. رصيد محفظتك الحالي 520 جنيه", 0))
+    check("ad: a real cashback still counts", cb != null && cb.amount == 20.0 && cb.type == TxType.IN && cb.balance == 520.0, cb)
+
     println(if (fails == 0) "ALL PASSED" else "$fails FAILED")
 }

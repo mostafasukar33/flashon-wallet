@@ -72,6 +72,10 @@ object Parser {
     private val RX9 = Regex("(?:رقم محفظتك|محفظتك رقم|على محفظتك|علي محفظتك|your wallet(?: number)?)\\s*:?\\s*(01\\d{8,10})", RegexOption.IGNORE_CASE)
     private val RX10 = Regex("(?<!\\d)(?:\\+?2)?(01\\d{8,10})(?!\\d)")
     private val RX11 = Regex("(?:المسجل بإسم|المسجل باسم|المسجل بأسم|بإسم|باسم|بأسم|name)\\s*:?\\s*(.+?)(?=\\s+(?:على|علي|الى|إلى|في|فى|من|on|to)\\s|[.،,:\\n]|\\s+\\d|$)", RegexOption.IGNORE_CASE)
+    /** Where the transaction id stood in the text being read (a character no SMS has). */
+    private const val TX_MARK = '\u0001'
+    /** An ad's words just before a number: that number is a prize or an offer, not money that moved (folded text). */
+    private val PROMO = Regex("قسيمه|قسائم|تكسب|اكسب|فرصك|فرصه|جائزه|جوائز|جايزه|هديه|يجيلك|هيجيلك|كوبون|voucher|\\bwin\\b", RegexOption.IGNORE_CASE)
     private val RX12 = Regex("[\\d.,:/\\-+]+")
     private val RX13 = Regex("[^\\p{L}\\s]")
 
@@ -194,17 +198,21 @@ object Parser {
         val wallet = walletOf(sms.sender, text) ?: return null
         val low = fold(text.lowercase())
 
-        // Transaction id (taken out so its digits are never read as a phone or an amount)
+        // Transaction id (taken out so its digits are never read as a phone or an amount); where it was is marked,
+        // because what comes after it is Vodafone's ad, not the transaction ("… رقم العملية 0264… حول فلوس لأي محفظة
+        // وزود فرصك تكسب قسيمة شراء بقيمة 1000ج!" was read as 1,000 pounds out instead of 10)
         var work = text
         var txId: String? = null
         RX4
             .find(work)?.let { m ->
                 txId = m.groupValues[1]
-                work = work.replaceRange(m.range, " ")
+                work = work.replaceRange(m.range, " $TX_MARK ")
             }
         // Dates and times ("17:12 26-10-25", "2026/10/25") out of the way too
         work = work.replace(RX5, " ")
             .replace(RX6, " ")
+        val txAt = work.indexOf(TX_MARK).let { if (it < 0) work.length else it }
+        work = work.replace(TX_MARK, ' ')   // same length: the places found below stay right
 
         // Balance: of all the "رصيد … number" in the message, the one that is the wallet's (a recharge message has
         // the phone credit bought first: "تم شحن رصيد بقيمة 52 … رصيد حسابك فى فودافون كاش الحالي 9948")
@@ -237,17 +245,20 @@ object Parser {
 
         fun taken(r: IntRange) = (balanceRange?.let { it.first == r.first } ?: false) || (feeRange?.let { it.first == r.first } ?: false)
 
-        // Amount
+        // Amount: in the transaction's own words first (before its "رقم العملية"), then anywhere; never a number in an ad
         var amount: Double? = null
-        val amountPatterns = AMOUNT_RX
-        loop@ for (p in amountPatterns) {
-            for (m in p.findAll(work)) {
-                val g = m.groups[1]!!
-                if (taken(g.range)) continue
-                // a phone number is never an amount
-                if (g.value.replace(",", "").startsWith("01") && g.value.length >= 10) continue
-                amount = toNumber(g.value)
-                if (amount != null) break@loop
+        loop@ for (limit in listOf(txAt, work.length).distinct()) {
+            for (p in AMOUNT_RX) {
+                for (m in p.findAll(work)) {
+                    val g = m.groups[1]!!
+                    if (g.range.first >= limit) break
+                    if (taken(g.range)) continue
+                    // a phone number is never an amount
+                    if (g.value.replace(",", "").startsWith("01") && g.value.length >= 10) continue
+                    if (PROMO.containsMatchIn(fold(work.substring(maxOf(0, m.range.first - 40), m.range.first + 1)))) continue
+                    amount = toNumber(g.value)
+                    if (amount != null) break@loop
+                }
             }
         }
 
