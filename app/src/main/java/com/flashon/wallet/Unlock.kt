@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -122,7 +123,10 @@ object Unlock {
     @Volatile var lastHow = ""
         private set
 
-    /** The windows it could see, with how many items, digit keys and password boxes each had: "systemui:84/0/0". */
+    /**
+     * The windows it could see, with how many items, digit keys and password boxes each had ("systemui:84/0/0"),
+     * and whether the screen was on and the phone locked.
+     */
     private fun look(svc: AccessibilityService): String = try {
         val out = ArrayList<String>()
         for (w in svc.windows) {
@@ -131,8 +135,22 @@ object Unlock {
             count(r, c)
             out += (r.packageName ?: "?").toString().substringAfterLast('.') + ":" + c.joinToString("/")
         }
-        "شاف " + (if (out.isEmpty()) "ولا شاشة" else out.joinToString(" ")) + " (عناصر/أرقام/خانة باسورد)"
+        val on = try { svc.getSystemService(PowerManager::class.java)?.isInteractive == true } catch (_: Exception) { false }
+        val locked = try { svc.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true } catch (_: Exception) { false }
+        "شاف " + (if (out.isEmpty()) "ولا شاشة" else out.joinToString(" ")) + " (عناصر/أرقام/خانة باسورد)" +
+            "، الشاشة " + (if (on) "منوّرة" else "مطفية") + (if (locked) " ومقفولة" else " ومفتوحة")
     } catch (e: Exception) { "مقدرش يشوف الشاشة: " + e.javaClass.simpleName }
+
+    /** A finger swipe up the middle of the screen: on the lock screen it brings up the keys (or the password box). */
+    fun swipeUp(ctx: Context): Boolean {
+        val svc = UssdService.current() ?: return false
+        return try {
+            val m = svc.resources.displayMetrics
+            val x = m.widthPixels / 2f
+            val p = Path().apply { moveTo(x, m.heightPixels * 0.85f); lineTo(x, m.heightPixels * 0.30f) }
+            svc.dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 350)).build(), null, null)
+        } catch (_: Exception) { false }
+    }
 
     private fun count(n: AccessibilityNodeInfo, c: IntArray, depth: Int = 0) {
         if (depth > 40) return

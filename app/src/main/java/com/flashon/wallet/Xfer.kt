@@ -428,11 +428,29 @@ object Xfer {
         main.postDelayed({ waitOpen(app, j, since) }, 1500)
     }
 
-    /** Types the saved lock PIN on the lock screen (once); if the phone is still locked after it, the PIN is wiped. */
+    /**
+     * Types the saved lock PIN on the lock screen (once); if the phone is still locked after it, the PIN is wiped.
+     * The Infinix log of 2 Dec showed no lock screen at all when it looked ("XOSLauncher wallet": the request for it
+     * went while the screen was still turning on). So it gets the lock screen up the way a person would, a step more
+     * each time nothing is found (nothing is typed until the keys are found): (0) asks Android for it again, now that
+     * the screen is on; (1) closes our screen, so the lock screen itself shows, and swipes up on it; (2) swipes again.
+     */
     private fun autoUnlock(app: Context, j: Job) {
         if (job !== j || j.done || !j.waitOpen || j.unlockTried) return
         j.unlockTried = true
-        j.log("بيدوّر على أزرار شاشة القفل" + if (j.unlockLooks > 0) " تاني" else "")
+        when (j.unlockLooks) {
+            0 -> { j.log("طلب شاشة أرقام القفل"); XferActivity.askUnlock(); main.postDelayed({ unlockSearch(app, j) }, 1200) }
+            1 -> {
+                j.log("قفل شاشته علشان شاشة القفل تبان، وسحب لفوق")
+                XferActivity.close()
+                main.postDelayed({ Unlock.swipeUp(app); main.postDelayed({ unlockSearch(app, j) }, 1300) }, 900)
+            }
+            else -> { j.log("سحب لفوق تاني"); Unlock.swipeUp(app); main.postDelayed({ unlockSearch(app, j) }, 1300) }
+        }
+    }
+
+    private fun unlockSearch(app: Context, j: Job) {
+        if (job !== j || j.done || !j.waitOpen) return
         Unlock.type(app) { r ->
             if (job !== j || j.done) return@type
             // a lock that didn't open by itself ends the transfer now (nothing went to Vodafone): no minutes of waiting
@@ -452,12 +470,11 @@ object Xfer {
                 }
                 "nokeys" -> {
                     j.log("ملقاش أزرار شاشة القفل فمكتبش حاجة (${Unlock.lastLook})")
-                    // nothing was typed, so one more look is safe: the lock screen asked for again, then searched again
-                    if (j.unlockLooks < 1) {
+                    // nothing was typed, so another look is safe: the next way of getting the lock screen up
+                    if (j.unlockLooks < 2) {
                         j.unlockLooks++; j.unlockTried = false
-                        live(app, j, "ملقاش أزرار شاشة القفل، بيحاول تاني. لسه مفيش حاجة اتبعتت لفودافون")
-                        XferActivity.askUnlock()
-                        main.postDelayed({ autoUnlock(app, j) }, 1500)
+                        live(app, j, "ملقاش أزرار شاشة القفل، بيحاول بطريقة تانية. لسه مفيش حاجة اتبعتت لفودافون")
+                        main.postDelayed({ autoUnlock(app, j) }, 300)
                     } else end(app, j, "fail", "«محافظي» ملقاش أزرار شاشة القفل علشان يفتحه لوحده، فمفيش حاجة اتبعتت لفودافون. ${Unlock.lastLook}")
                 }
                 else -> end(app, j, "fail", "«التحويل التلقائي» مش شغال أو رقم قفل الشاشة مش محفوظ، فمقدرش يفتح القفل لوحده. مفيش حاجة اتبعتت لفودافون")
@@ -959,6 +976,14 @@ class XferActivity : Activity() {
         unlock()
         if (!j.waitOpen) Handler(Looper.getMainLooper()).postDelayed({ Xfer.job?.let { if (it === j) Xfer.dial(this, it) } }, 600)
         Handler(Looper.getMainLooper()).postDelayed({ if (!isFinishing) finish() }, 12 * 60_000L)
+    }
+
+    private var askedOnFocus = false
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // the first request (from onCreate) can go while the screen is still turning on, and get lost
+        if (hasFocus && !askedOnFocus) { askedOnFocus = true; unlock() }
     }
 
     private fun unlock() {
