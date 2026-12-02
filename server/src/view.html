@@ -50,6 +50,8 @@ body.chatting #vnote{display:none}
   }
   function rid(){ var u=crypto.getRandomValues(new Uint8Array(12)), s=''; for (var i=0;i<u.length;i++) s+=('0'+u[i].toString(16)).slice(-2); return s; }
   var live='';   // is the Android's line open right now ('1' / '0'), from the server
+  var bark='';   // are notifications coming from Bark, with the cashier sound ('1' / '0'), from the server
+  function barkHeard(r){ var b=r.headers.get('X-Bark'); if (b!=null && b!==bark) { bark=b; if (window.App && App.redraw) App.redraw(); } }
   function derive(pw){
     return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits'])
       .then(function(k){ return crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:unb64(salt), iterations:ROUNDS}, k, 256); })
@@ -95,6 +97,7 @@ body.chatting #vnote{display:none}
           if (!res.ok) throw new Error('مفيش نت، جرب تاني');
           var nat=res.headers.get('X-At')||'';
           if (res.headers.get('X-Live')!=null) live=res.headers.get('X-Live');
+          if (res.headers.get('X-Bark')!=null) bark=res.headers.get('X-Bark');
           return res.arrayBuffer().then(function(buf){
             remember(r.k, r.p);
             return open(buf).then(function(w){ at=nat; lset('wv_at',at); keep(buf); state=''; show(w); pushSetup(); });
@@ -137,6 +140,7 @@ body.chatting #vnote{display:none}
     if (!id || !k64 || busy) return; busy=true;
     fetch('/api/s/'+id+(at&&last?'?since='+encodeURIComponent(at):''), {cache:'no-store', headers:{'X-Sub':proof}}).then(function(r){
       if (r.headers.get('X-Live')!=null) live=r.headers.get('X-Live');
+      barkHeard(r);
       if (r.status===204) { state=''; return null; }
       if (r.status===404) { state='gone'; ldel('wv_blob'); return null; }
       if (r.status===403) { forget(); last=''; stamp=0; pwScreen(); return null; }
@@ -189,6 +193,85 @@ body.chatting #vnote{display:none}
     });
   });
 
+  /* ---------- Bark: notifications with the cashier sound ----------
+     Bark is a free, open-source iPhone app for notifications. The Android locks each notification for it with
+     AES-256-GCM and a key made from the link's key (same as Sync.kt), so Bark's server and Apple can't read it;
+     the key is shown here once to be pasted in Bark. The server keeps only Bark's device key. */
+  var BARK_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', BARK_APP='https://apps.apple.com/app/id1403753865';
+  function barkKey(){
+    return crypto.subtle.importKey('raw', unb64(k64), {name:'HMAC', hash:'SHA-256'}, false, ['sign'])
+      .then(function(k){ return crypto.subtle.sign('HMAC', k, new TextEncoder().encode('flashon-bark-v1')); })
+      .then(function(d){ d=new Uint8Array(d); var s=''; for (var i=0;i<32;i++) s+=BARK_CHARS[d[i]%BARK_CHARS.length]; return s; });
+  }
+  function barkSeal(key, o){
+    var r=crypto.getRandomValues(new Uint8Array(12)), iv=''; for (var i=0;i<12;i++) iv+=BARK_CHARS[r[i]%BARK_CHARS.length];
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(key), {name:'AES-GCM'}, false, ['encrypt'])
+      .then(function(k){ return crypto.subtle.encrypt({name:'AES-GCM', iv:new TextEncoder().encode(iv)}, k, new TextEncoder().encode(JSON.stringify(o))); })
+      .then(function(ct){ var u=new Uint8Array(ct), s=''; for (var i=0;i<u.length;i++) s+=String.fromCharCode(u[i]); return {c:btoa(s), i:iv}; });
+  }
+  /* Bark's link (https://api.day.app/<device key>/…) or the device key alone */
+  function barkDevice(t){ t=String(t||'').trim(); var m=t.match(/api\.day\.app\/([A-Za-z0-9]{8,64})/); if (m) return m[1]; return /^[A-Za-z0-9]{8,64}$/.test(t)?t:''; }
+  var barkK='';
+  function barkSheet(){
+    if (!k64 || !window.App || !App.sheet) return;
+    barkKey().then(function(key){
+      barkK=key;
+      var on=bark==='1';
+      App.sheet('<h2>🔔 صوت الكاشير على الآيفون</h2>'+
+        '<span class="small mute" style="line-height:1.8">الإشعارات هتيجي من تطبيق <b>Bark</b> (مجاني) بصوت الكاشير، وبتوصل على طول حتى لو «التركيز» شغال. الإشعار بيتقفل على الأندرويد ومحدش يقدر يقراه غير الآيفون ده.</span>'+
+        (on?'<div class="alert" style="background:#E8F3EC;border:1px solid #B9DCC5;border-radius:12px;padding:10px 12px"><b>✓ شغال</b></div>':'')+
+        '<b style="margin-top:6px">1. نزّل Bark وافتحه</b>'+
+        '<a class="btn ghost" href="'+BARK_APP+'" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">افتح App Store</a>'+
+        '<span class="xs mute" style="line-height:1.7">أول ما يفتح، وافق على الإشعارات (Allow).</span>'+
+        '<b style="margin-top:6px">2. انسخ اللينك بتاعه والزقه هنا</b>'+
+        '<span class="xs mute" style="line-height:1.7">في أول صفحة في Bark فيه لينك بيبدأ بـ <span dir="ltr">https://api.day.app/</span>… دوس عليه علشان يتنسخ، وارجع هنا والزقه.</span>'+
+        '<div class="field"><input id="bkurl" type="text" dir="ltr" style="text-align:left;font-size:15px" placeholder="https://api.day.app/..." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>'+
+        '<b style="margin-top:6px">3. حط المفتاح ده في Bark</b>'+
+        '<span class="xs mute" style="line-height:1.7">في Bark: <b dir="ltr">Settings</b> ← <b dir="ltr">Encryption Settings</b>. اختار <b dir="ltr">Algorithm: AES256</b> و<b dir="ltr">Mode: GCM</b>، والزق المفتاح في <b dir="ltr">Key</b>، ودوس <b dir="ltr">Done</b>.</span>'+
+        '<div class="linkbox" id="bkkey" style="font-size:16px;letter-spacing:.5px;user-select:all;-webkit-user-select:all">'+key+'</div>'+
+        '<button class="btn ghost" data-bk="copy">انسخ المفتاح</button>'+
+        '<b style="margin-top:6px">4. جرّب</b>'+
+        '<button class="btn main" data-bk="test" id="bktest">ابعت إشعار تجربة</button>'+
+        '<span id="bkmsg" class="small" style="line-height:1.8;min-height:20px"></span>'+
+        (on?'<button class="btn ghost" data-bk="off">اقفل صوت الكاشير (يرجع الإشعار العادي)</button>':''));
+    });
+  }
+  function barkMsg(t, bad){ var m=document.getElementById('bkmsg'); if (m) { m.textContent=t; m.style.color=bad?'var(--out)':'var(--in)'; } }
+  function barkTest(){
+    var inp=document.getElementById('bkurl'), dev=barkDevice(inp&&inp.value), b=document.getElementById('bktest');
+    if (!dev) { barkMsg(inp&&inp.value.trim()?'ده مش لينك Bark. انسخ اللينك اللي بيبدأ بـ https://api.day.app/ من أول صفحة في Bark.':'الزق لينك Bark في الخطوة 2 الأول.', true); return; }
+    if (b) { b.disabled=true; b.textContent='بيبعت…'; }
+    barkSeal(barkK, {title:'محافظي', body:'صوت الكاشير شغال 💰 من هنا ورايح كل فلوس تدخل أو تخرج هتيجي بالصوت ده', sound:'paymentsuccess', group:'محافظي', level:'timeSensitive'}).then(function(t){
+      return fetch('/api/s/'+id+'/bark', {method:'POST', cache:'no-store', headers:{'X-Sub':proof,'Content-Type':'application/json'}, body:JSON.stringify({device:dev, test:t})});
+    }).then(function(r){
+      if (r.status===403) throw new Error('الباسورد اتغير، افتح اللينك تاني');
+      if (r.status===404) throw new Error('اللينك ده اتقفل من التطبيق');
+      if (!r.ok) throw new Error('مقدرتش أبعت، جرب تاني');
+      return r.json();
+    }).then(function(j){
+      if (j.ok) { bark='1'; if (App.redraw) App.redraw(); barkMsg('اتبعت ✓ لو جالك إشعار «صوت الكاشير شغال 💰» بالصوت، يبقى خلاص. لو جالك «Decryption Failed»، الزق المفتاح تاني في الخطوة 3 واختار AES256 و GCM.'); }
+      else barkMsg('Bark رفض اللينك ده ('+(j.code||0)+'). اتأكد إنك نسخته من أول صفحة في Bark وإن الإشعارات متوافق عليها.', true);
+    }).catch(function(e){ barkMsg((e && e.message && /[\u0600-\u06FF]/.test(e.message)) ? e.message : 'مفيش نت، جرب تاني', true); })
+      .then(function(){ if (b) { b.disabled=false; b.textContent='ابعت إشعار تجربة'; } });
+  }
+  function barkOff(){
+    fetch('/api/s/'+id+'/bark', {method:'DELETE', cache:'no-store', headers:{'X-Sub':proof}}).then(function(r){
+      if (!r.ok) throw new Error();
+      bark='0'; if (App.closeSheet) App.closeSheet(); if (App.redraw) App.redraw(); toastMsg('صوت الكاشير اتقفل، الإشعار العادي رجع');
+    }).catch(function(){ toastMsg('مقدرتش أقفله، جرب تاني'); });
+  }
+  document.addEventListener('click', function(e){
+    var b=e.target.closest && e.target.closest('[data-bk]'); if (!b) return;
+    var a=b.getAttribute('data-bk');
+    if (a==='test') barkTest();
+    else if (a==='off') barkOff();
+    else if (a==='copy') {
+      var done=function(){ toastMsg('المفتاح اتنسخ ✓'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(barkK).then(done, function(){ toastMsg('دوس على المفتاح مطوّل وانسخه'); });
+      else toastMsg('دوس على المفتاح مطوّل وانسخه');
+    }
+  });
+
   function toastMsg(m){ var t=document.getElementById('toast'); if(!t) return; t.textContent=m; t.classList.add('show'); setTimeout(function(){t.classList.remove('show')},2400); }
   var base={
     viewOnly:true,
@@ -198,6 +281,8 @@ body.chatting #vnote{display:none}
     getBody:function(x){ return bodies[x]||''; },
     viewing:function(){},   // every redraw says which conversation is open (an Android thing): nothing to do here, and no "Android only" toast
     live:function(){ return live; },
+    barkState:function(){ return k64 ? bark : ''; },
+    barkSetup:function(){ barkSheet(); },
     /* an SMS from the iPhone, sent by the Android from its line: locked here like a transfer request */
     sendSms:function(to, text, sub){
       if (!k64) { App.onSent(false, 'افتح اللينك بالباسورد الأول'); return; }

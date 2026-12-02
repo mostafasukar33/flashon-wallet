@@ -374,6 +374,8 @@ function home(){
       (locked>0.5?'<div class="lock">'+fmt(locked)+' ج هيتقفلوا للشهر الجاي</div>':'')+'</div>';
   }
   if (xferShow()) h+='<button class="btn main" data-act="xfer" style="display:flex;align-items:center;justify-content:center;gap:8px">'+ICON.outA.replace('#A33A1E','#fff')+'<span>حوّل فودافون كاش'+(VIEW?' من الأندرويد':'')+'</span></button>';
+  // the iPhone: notifications with the cashier sound come from Bark (set up once, from view.html)
+  if (VIEW && B.barkState && B.barkState()==='0') h+='<div class="minibat bark"><span>🔔 صوت الكاشير على الآيفون مع كل فلوس تدخل أو تخرج</span><button data-act="bark">شغّله</button></div>';
   if (!VIEW && held()) h+='<div class="alert bad" style="gap:8px"><b>⚠️ الموبايل جمّد التطبيق '+dur(D.hold.gap)+' وهو مقفول</b>'+
     '<span style="line-height:1.7">علشان كده التحويل اتأخر ومراحش الآيفون غير لما فتحت التطبيق. وفيه حل ليها من غير ما تغيّر تطبيق الرسايل.</span>'+
     '<button class="btn main" data-act="fixhold">الحل</button></div>';
@@ -410,6 +412,7 @@ function home(){
   h+='<div class="col" style="gap:8px" id="list">'+txList(filteredTx())+'</div>';
 
   if (D.unknown.length) h+='<button class="warnlink" data-act="unknown"><span>'+(D.unknown.length===1?'رسالة واحدة مش مفهومة':D.unknown.length+' رسايل مش مفهومة')+'، حددلها نوعها</span><span>←</span></button>';
+  if (VIEW && B.barkState && B.barkState()==='1') h+='<button class="pill" data-act="bark" style="align-self:center;margin-top:8px">🔔 صوت الكاشير على الآيفون: شغال</button>';
   h+='</div>';
   return h;
 }
@@ -548,7 +551,8 @@ function settingsScreen(){
 
   h+='<div class="card col" style="gap:6px"><h2>الإشعارات</h2>'+
     '<label class="switch"><span style="font-size:15px">إشعار مع كل عملية</span><input type="checkbox" id="s_txn"'+(D.txNotify?' checked':'')+'></label>'+
-    '<span class="xs mute" style="line-height:1.6">أول ما فلوس تدخل أو تخرج يجيلك إشعار بالمبلغ والاسم والرصيد. تنبيهات الحدود بتيجي دايماً.</span>'+
+    '<span class="xs mute" style="line-height:1.6">أول ما فلوس تدخل أو تخرج يجيلك إشعار بالمبلغ والاسم والرصيد، بصوت الكاشير 💰. تنبيهات الحدود بتيجي دايماً.</span>'+
+    (B.testTone?'<button class="btn ghost" data-act="testtone">🔔 جرّب صوت الكاشير</button>':'')+
     (notesOff()?'<div class="alert mid"><b>⚠️ إشعارات التطبيق مقفولة أو مستخبية</b><span style="line-height:1.7">الموبايل مش بيعرض إشعارات «محافظي»'+(D.notes&&D.watch&&!D.notes.line?'، حتى سطر «💰 محافظي شغال» مش ظاهر':'')+'. دوس تحت وشغّل «السماح بالإشعارات» وكل الأنواع اللي تحتها.</span><button class="btn ghost" data-act="notif">شغّل الإشعارات</button></div>':'')+'</div>';
 
   var mo=D.months.map(function(m){return '<option value="'+m+'">'+monthName(m)+'</option>'}).join('');
@@ -1211,6 +1215,8 @@ document.addEventListener('click', function(e){
     case 'smstab': S.smsSub=+el.dataset.sub; S.sendSub=S.smsSub; render(); break;
     case 'smskind': S.smsKind=el.dataset.k; render(); break;
     case 'smsnotif': if (B.openSmsNotif) B.openSmsNotif(); break;
+    case 'testtone': if (B.testTone) { B.testTone(); toast('اسمع… ده صوت الكاشير 💰'); } break;
+    case 'bark': if (B.barkSetup) B.barkSetup(); break;
     case 'locksettings': if (B.openLockSettings) B.openLockSettings(); break;
     // a conversation opened from a line's tab replies on that line
     case 'chat': SMS.chat=null; S.draft=''; S.sendSub=(S.screen==='sms' && smsLines().length>1 && S.smsSub!=null)?S.smsSub:null; go('chat',{chatId:el.dataset.id, chatAddr:el.dataset.a}); loadChat(el.dataset.id, el.dataset.a); break;
@@ -1370,6 +1376,10 @@ window.App = {
   },
   setData: function(json){ applyData(json); },
   back: back,
+  // for view.html (the iPhone): its own sheets, and a redraw when something only it knows changed
+  sheet: function(html){ openSheet(html); },
+  closeSheet: function(){ closeSheet(); },
+  redraw: function(){ if (S.screen==='home') { var y=window.scrollY; render(); window.scrollTo(0,y); } },
   onUpdate: function(j){
     var u=JSON.parse(j); D.update=u; render();
     toast(u.available?'فيه تحديث جديد':(u.error?'مقدرتش أشوف، اتأكد من النت':'عندك آخر نسخة ✓'));

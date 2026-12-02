@@ -91,7 +91,7 @@ object Freeze {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val line = try { nm?.activeNotifications?.any { it.id == WatchService.NOTE_ID } ?: false } catch (_: Exception) { false }
         fun imp(id: String) = try { nm?.getNotificationChannel(id)?.importance ?: -1 } catch (_: Exception) { -1 }
-        return JSONObject().put("line", line).put("watch", imp(WatchService.CH)).put("tx", imp("tx")).put("limits", imp("limits"))
+        return JSONObject().put("line", line).put("watch", imp(WatchService.CH)).put("tx", imp(Tone.CH_MONEY)).put("limits", imp("limits"))
     }
 
     /** How Android ranks the app 5 seconds after it leaves the screen (125 = foreground service, 400 = cached). */

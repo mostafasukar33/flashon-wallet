@@ -80,11 +80,11 @@ object Sync {
         store.putLong("sync_ok", 0)
     }
 
-    private fun send(method: String, path: String, store: Store, body: ByteArray?, extra: Map<String, String> = emptyMap()): Int =
-        call(method, path, store, body, extra, read = false).first
+    private fun send(method: String, path: String, store: Store, body: ByteArray?, extra: Map<String, String> = emptyMap(), type: String = "application/octet-stream"): Int =
+        call(method, path, store, body, extra, read = false, type = type).first
 
     /** One request to the server as this phone (its upload token). Returns the code and, if [read], the answer. Blocking. */
-    fun call(method: String, path: String, store: Store, body: ByteArray? = null, extra: Map<String, String> = emptyMap(), read: Boolean = true): Pair<Int, String> {
+    fun call(method: String, path: String, store: Store, body: ByteArray? = null, extra: Map<String, String> = emptyMap(), read: Boolean = true, type: String = "application/octet-stream"): Pair<Int, String> {
         val c = URL(HOST + path).openConnection() as HttpURLConnection
         for ((k, v) in extra) c.setRequestProperty(k, v)
         c.requestMethod = method
@@ -93,7 +93,7 @@ object Sync {
         store.getStr("sync_sub")?.let { c.setRequestProperty("X-Sub", it) }
         if (body != null) {
             c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/octet-stream")
+            c.setRequestProperty("Content-Type", type)
             c.setFixedLengthStreamingMode(body.size)
             c.outputStream.use { it.write(body) }
         }
@@ -151,6 +151,7 @@ object Sync {
             ";def=" + (if (SmsApp.isDefault(ctx)) 1 else 0) + ";smsch=" + SmsApp.channelLevel(ctx) + ";sl=" + smsc + ";se=" + (Store(ctx).getStr("sms_last") ?: "") +
             ";nl=" + (if (NoteListener.granted(ctx)) 1 else 0) + (if (NoteListener.connected) "c" else "") +
             ";acc=" + (if (Xfer.accOn(ctx)) 1 else 0) + ";rx=" + (if (Xfer.remoteOn(Store(ctx))) 1 else 0) + Remote.diag() +
+            (try { Tone.diag(ctx) } catch (_: Exception) { "" }) +
             ";snd=" + (if (ctx.checkSelfPermission(android.Manifest.permission.SEND_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED) 1 else 0) +
             ";v=" + try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode } catch (_: Exception) { 0 }
     }
@@ -166,7 +167,7 @@ object Sync {
         if (!isOn(store) || msgs.isEmpty()) return
         val now = System.currentTimeMillis()
         val arr = JSONArray()
-        for (m in msgs) arr.put(JSONObject().put("title", m.title).put("body", m.text).put("tag", m.tag))
+        for (m in msgs) arr.put(JSONObject().put("title", m.title).put("body", m.text).put("tag", m.tag).put("cash", m.cash))
         if (!sendPush(store, arr)) {
             synchronized(PENDING_LOCK) {
                 val q = pending(store)
@@ -197,10 +198,52 @@ object Sync {
     private fun sendPush(store: Store, arr: JSONArray): Boolean {
         val id = store.getStr("sync_id") ?: return true
         return try {
-            val code = send("POST", "/api/s/$id/push", store, seal(store, 2, arr.toString().toByteArray(Charsets.UTF_8)),
-                mapOf("X-Via" to via.ifBlank { "retry" }, "X-Lag" to lag.toString(), "X-Diag" to diag))
+            // the same notifications twice, both locked here: for the iPhone page (web push), and for Bark
+            // (the iPhone app with the cashier sound) if the iPhone turned it on; the server sends one of them
+            val body = JSONObject().put("w", b64(seal(store, 2, arr.toString().toByteArray(Charsets.UTF_8)))).put("b", barkItems(store, arr))
+            val code = send("POST", "/api/s/$id/push", store, body.toString().toByteArray(Charsets.UTF_8),
+                mapOf("X-Via" to via.ifBlank { "retry" }, "X-Lag" to lag.toString(), "X-Diag" to diag), "application/json")
             code in 200..299 || code == 400 || code == 403 || code == 404   // those won't get better by retrying
         } catch (_: Exception) { false }
+    }
+
+    /* ---------- Bark: notifications on the iPhone with a sound (the cashier one for money) ----------
+     * Bark is a free, open-source iPhone app for notifications like these. Each one is locked here with
+     * AES-256-GCM, the way Bark opens them (its "Encryption Settings": AES256, GCM), with a key made from
+     * the link's key, so the iPhone page makes the same one to show it once. Bark's server and Apple
+     * only pass locked bytes along: the title, the text and the sound are all inside. */
+    private const val BARK_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"   // same in view.html
+    const val BARK_CASH = "paymentsuccess"   // Bark's own payment sound
+
+    /** The 32-letter key typed in Bark (same as view.html: HMAC-SHA256(link key, "flashon-bark-v1") as letters). */
+    fun barkKey(store: Store): String? {
+        val key = unb64(store.getStr("sync_key") ?: return null)
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(key, "HmacSHA256"))
+        val d = mac.doFinal("flashon-bark-v1".toByteArray(Charsets.US_ASCII))
+        return String(CharArray(32) { BARK_CHARS[(d[it].toInt() and 0xff) % BARK_CHARS.length] })
+    }
+
+    /** One notification locked for Bark: {c: base64(AES-GCM + tag), i: the 12-letter IV}. */
+    fun barkSeal(key: String, plain: String): JSONObject {
+        val iv = String(CharArray(12) { BARK_CHARS[rnd.nextInt(BARK_CHARS.length)] })
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key.toByteArray(Charsets.US_ASCII), "AES"), GCMParameterSpec(128, iv.toByteArray(Charsets.US_ASCII)))
+        val ct = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        return JSONObject().put("c", Base64.encodeToString(ct, Base64.NO_WRAP)).put("i", iv)
+    }
+
+    private fun barkItems(store: Store, arr: JSONArray): JSONArray {
+        val out = JSONArray()
+        val key = try { barkKey(store) } catch (_: Exception) { null } ?: return out
+        for (i in 0 until minOf(arr.length(), 10)) {
+            val m = arr.optJSONObject(i) ?: continue
+            val o = JSONObject().put("title", m.optString("title")).put("body", m.optString("body"))
+                .put("group", "محافظي").put("level", "timeSensitive")
+            if (m.optBoolean("cash")) o.put("sound", BARK_CASH)
+            try { out.put(barkSeal(key, o.toString())) } catch (_: Exception) { }
+        }
+        return out
     }
 
     /** Called after every screen rebuild; uploads only when something changed. Blocking. */

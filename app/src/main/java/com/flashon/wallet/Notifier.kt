@@ -19,7 +19,6 @@ import java.util.Locale
 
 object Notifier {
     private const val CH = "limits"
-    private const val CH_TX = "tx"
 
     fun fmt(n: Double): String {
         val r = Math.round(n * 100) / 100.0
@@ -28,11 +27,7 @@ object Notifier {
 
     private fun channel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CH_TX) == null) {
-            nm.createNotificationChannel(NotificationChannel(CH_TX, "العمليات", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "إشعار مع كل فلوس داخلة أو خارجة"
-            })
-        }
+        Tone.channels(ctx)   // money ("tx" before): with the cashier sound
         if (nm.getNotificationChannel(CH) == null) {
             nm.createNotificationChannel(NotificationChannel(CH, "حدود المحافظ", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "تنبيهات حدود الاستلام والتحويل"
@@ -57,10 +52,22 @@ object Notifier {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        ctx.getSystemService(NotificationManager::class.java).notify(id, n)
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (ch == Tone.CH_MONEY) Tone.post(ctx, nm, id, n, ch) else nm.notify(id, n)
     }
 
-    class Msg(val title: String, val text: String, val tag: String)
+    /** A notification for this phone and the other one. [cash] = money in or out (the cashier sound). */
+    class Msg(val title: String, val text: String, val tag: String, val cash: Boolean = false)
+
+    /** Is this SMS money in or out (or a wallet message with an amount the app couldn't place), for the cashier sound. */
+    fun isMoney(store: Store, raw: com.flashon.wallet.core.RawSms): Boolean = try {
+        val p = com.flashon.wallet.core.Parser.parse(raw)
+        if (p == null || p.amount == null) false else {
+            val l = store.learned()
+            val t = l.overrides[raw.id] ?: (if (p.type == com.flashon.wallet.core.TxType.UNKNOWN) l.rules[p.signature] else null) ?: p.type
+            t == com.flashon.wallet.core.TxType.IN || t == com.flashon.wallet.core.TxType.OUT || t == com.flashon.wallet.core.TxType.UNKNOWN
+        }
+    } catch (_: Exception) { false }
 
     /**
      * The iPhone message for a new SMS, read from that SMS alone (no full ledger), so it can go out
@@ -80,11 +87,11 @@ object Notifier {
             // a "balance" equal to the amount is the price read twice (the ledger drops it too), so it isn't shown
             val bal = p.balance?.takeIf { Math.abs(it - a) > 0.011 }?.let { " · الرصيد ${fmt(it)}" } ?: ""
             out += when (p.type) {
-                com.flashon.wallet.core.TxType.IN -> Msg("+${fmt(a)} ج" + (name?.let { " من $it" } ?: ""), label + bal, raw.id)
+                com.flashon.wallet.core.TxType.IN -> Msg("+${fmt(a)} ج" + (name?.let { " من $it" } ?: ""), label + bal, raw.id, true)
                 com.flashon.wallet.core.TxType.OUT -> {
                     val kind = p.kind.ifBlank { "صادر" }
                     val fee = if (p.fee > 0) " + ${fmt(p.fee)} رسوم" else ""
-                    Msg("−${fmt(a)} ج" + (name?.let { " لـ $it" } ?: ""), kind + fee + " · " + label + bal, raw.id)
+                    Msg("−${fmt(a)} ج" + (name?.let { " لـ $it" } ?: ""), kind + fee + " · " + label + bal, raw.id, true)
                 }
                 else -> continue
             }
@@ -108,19 +115,19 @@ object Notifier {
             val m = when (p.type) {
                 com.flashon.wallet.core.TxType.IN -> {
                     val who = led.displayName(p)?.let { " من $it" } ?: ""
-                    Msg("+${fmt(a)} ج$who", label + (p.balance?.let { " · الرصيد ${fmt(it)}" } ?: ""), p.sms.id)
+                    Msg("+${fmt(a)} ج$who", label + (p.balance?.let { " · الرصيد ${fmt(it)}" } ?: ""), p.sms.id, true)
                 }
                 com.flashon.wallet.core.TxType.OUT -> {
                     val who = led.displayName(p)?.let { " لـ $it" } ?: ""
                     val fee = if (p.fee > 0) " + ${fmt(p.fee)} رسوم" else ""
-                    Msg("−${fmt(a)} ج$who", p.kind + fee + " · " + label + (p.balance?.let { " · الرصيد ${fmt(it)}" } ?: ""), p.sms.id)
+                    Msg("−${fmt(a)} ج$who", p.kind + fee + " · " + label + (p.balance?.let { " · الرصيد ${fmt(it)}" } ?: ""), p.sms.id, true)
                 }
                 com.flashon.wallet.core.TxType.UNKNOWN ->
                     Msg("رسالة مش مفهومة · $label", "فيها ${fmt(a)} ج. افتح التطبيق وحدد هي وارد ولا صادر.", p.sms.id)
                 else -> null
             } ?: continue
             out += m
-            if (store.txNotify && !SmsApp.isDefault(ctx)) post(ctx, 1000 + (p.sms.id.hashCode() and 0x7ffffff), m.title, m.text, CH_TX)
+            if (store.txNotify && !SmsApp.isDefault(ctx)) post(ctx, 1000 + (p.sms.id.hashCode() and 0x7ffffff), m.title, m.text, Tone.CH_MONEY)
         }
         return out
     }

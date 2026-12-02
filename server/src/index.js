@@ -18,6 +18,25 @@ const MAX_SUBS = 10;
 const CMD_TTL = 10 * 60 * 1000, CMD_MAX = 20, CMD_SIZE = 2000;   // a transfer request: kept 10 minutes at most
 const LIVE_MS = 11 * 60 * 1000;   // the Android pings every 4 minutes (longer while the phone sleeps)
 const PUSH_HOSTS = /^(web\.push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com)$/;
+// Bark (an open-source iPhone app for notifications, with a sound): the iPhone gives its device key once, and the
+// Android locks each notification the way Bark opens it (AES-256-GCM, key made from the link's key). The server only
+// passes {device_key, ciphertext, iv} to Bark's server: the title, the text and the sound are inside the ciphertext.
+const BARK_KEY = /^[A-Za-z0-9]{8,64}$/, BARK_IV = /^[A-Za-z0-9]{12}$/, BARK_CT = /^[A-Za-z0-9+/]+={0,2}$/, BARK_MAX = 10;
+function barkItems(list) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, BARK_MAX).filter(x => x && typeof x.c === 'string' && x.c.length < 4000 && BARK_CT.test(x.c) && typeof x.i === 'string' && BARK_IV.test(x.i));
+}
+/** Sends each locked notification to Bark; returns Bark's answer for each (200 = on its way, 0 = no answer). */
+async function barkSend(env, device, items) {
+  const url = (env.PUSH_TEST === '1' && env.BARK_URL ? env.BARK_URL : 'https://api.day.app') + '/push';
+  return Promise.all(items.map(async it => {
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        body: JSON.stringify({ device_key: device, ciphertext: it.c, iv: it.i }) });
+      return r.status;
+    } catch { return 0; }
+  }));
+}
 
 const HEAD = '<meta name="robots" content="noindex,nofollow">' +
   '<meta name="referrer" content="no-referrer">' +
@@ -133,14 +152,26 @@ export class Box extends DurableObject {
 
   async fetch(req) {
     const url = new URL(req.url);
-    const tail = (url.pathname.match(/\/(sub|push|cmd|ws)$/) || [])[1] || '';
+    const tail = (url.pathname.match(/\/(sub|push|cmd|ws|bark)$/) || [])[1] || '';
 
-    const sub = tail === 'sub', push = tail === 'push';
+    const sub = tail === 'sub', push = tail === 'push', bark = tail === 'bark';
     const ask = tail === 'cmd' && req.method === 'POST';   // the iPhone asks the Android for a transfer
 
-    if ((req.method === 'GET' && !tail) || sub || ask) {
+    if ((req.method === 'GET' && !tail) || sub || ask || bark) {
       const v = await this.viewerOk(req);
       if (v.res) return v.res;
+      if (bark) {
+        // the iPhone turns Bark on (its device key + a test notification it locked itself) or off
+        if (req.method === 'DELETE') { this.sql.exec('DELETE FROM meta WHERE k=?', 'bark'); return json({ ok: true }); }
+        if (req.method !== 'POST') return json({ error: 'method' }, 405);
+        const b = await req.json().catch(() => null);
+        const test = barkItems(b && [b.test]);
+        if (!b || typeof b.device !== 'string' || !BARK_KEY.test(b.device) || !test.length) return json({ error: 'bad' }, 400);
+        const [code] = await barkSend(this.env, b.device, test);
+        if (code === 200) this.setMeta('bark', b.device);
+        console.log('bark', JSON.stringify({ code }));
+        return json({ ok: code === 200, code });
+      }
       if (ask) {
         const body = new Uint8Array(await req.arrayBuffer());
         if (body.length < 30 || body.length > CMD_SIZE || body[0] !== 3) return json({ error: 'bad' }, 400);
@@ -171,9 +202,10 @@ export class Box extends DurableObject {
       }
       const at = this.meta('at');
       const live = this.live() ? '1' : '0';   // the iPhone shows whether the Android is on the line right now (else it wakes it with an SMS)
-      if (url.searchParams.get('since') === at) return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store', 'X-At': at, 'X-Live': live } });
+      const bk = this.meta('bark') ? '1' : '0';   // Bark is on (the iPhone shows its setup or not)
+      if (url.searchParams.get('since') === at) return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store', 'X-At': at, 'X-Live': live, 'X-Bark': bk } });
       const parts = this.sql.exec('SELECT b FROM part ORDER BY n').toArray().map(r => new Uint8Array(r.b));
-      return new Response(cat(...parts), { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-At': at, 'X-Live': live, ...SECURITY } });
+      return new Response(cat(...parts), { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-At': at, 'X-Live': live, 'X-Bark': bk, ...SECURITY } });
     }
 
     // from here on: only the Android phone that made the link
@@ -219,9 +251,20 @@ export class Box extends DurableObject {
 
     if (push && req.method === 'POST') {
       if (!owner) return json({ error: 'gone' }, 404);
-      const body = new Uint8Array(await req.arrayBuffer());
+      // {w: the web push notification (locked), b: the same ones locked for Bark}, or (older apps) the locked bytes alone
+      let body, bk = [];
+      if ((req.headers.get('Content-Type') || '').includes('json')) {
+        const j = await req.json().catch(() => null);
+        if (!j || typeof j.w !== 'string') return json({ error: 'bad' }, 400);
+        try { body = unb64u(j.w); } catch { return json({ error: 'bad' }, 400); }
+        bk = barkItems(j.b);
+      } else body = new Uint8Array(await req.arrayBuffer());
       if (body.length < 30 || body.length > 3000 || body[0] !== 2) return json({ error: 'bad' }, 400);
-      const subs = this.sql.exec('SELECT endpoint, p256dh, auth FROM sub').toArray();
+      // Bark first (the iPhone app, with the sound); if it took them all, the page's notification would be the same twice
+      const dev = this.meta('bark');
+      const barkCodes = dev && bk.length ? await barkSend(this.env, dev, bk) : [];
+      const barkOk = barkCodes.length > 0 && barkCodes.every(c => c === 200);
+      const subs = barkOk ? [] : this.sql.exec('SELECT endpoint, p256dh, auth FROM sub').toArray();
       let sent = 0; const codes = [];
       await Promise.all(subs.map(async s => {
         try {
@@ -234,8 +277,8 @@ export class Box extends DurableObject {
         } catch { codes.push(0); }
       }));
       // the log only: how the Android caught the SMS, how many seconds late, and what Apple/Google answered (no content)
-      console.log('push', JSON.stringify({ via: req.headers.get('X-Via') || '', lag: +(req.headers.get('X-Lag') || 0), diag: req.headers.get('X-Diag') || '', subs: subs.length, sent, codes }));
-      return json({ ok: true, sent });
+      console.log('push', JSON.stringify({ via: req.headers.get('X-Via') || '', lag: +(req.headers.get('X-Lag') || 0), diag: req.headers.get('X-Diag') || '', subs: subs.length, sent, codes, bark: barkCodes }));
+      return json({ ok: true, sent, bark: barkOk });
     }
 
     if (req.method === 'PUT') {
@@ -262,7 +305,7 @@ export default {
     const url = new URL(req.url);
     const p = url.pathname;
 
-    const m = p.match(/^\/api\/s\/([^/]+)(\/sub|\/push|\/cmd|\/ws)?$/);
+    const m = p.match(/^\/api\/s\/([^/]+)(\/sub|\/push|\/cmd|\/ws|\/bark)?$/);
     if (m) {
       if (!ID.test(m[1])) return json({ error: 'id' }, 404);
       return env.BOX.get(env.BOX.idFromName(m[1])).fetch(req);

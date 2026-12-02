@@ -3,7 +3,6 @@ package com.flashon.wallet
 import android.Manifest
 import android.app.Activity
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -41,7 +40,6 @@ import java.util.concurrent.TimeUnit
  * to the old SMS app any time, and finds every message there.
  */
 object SmsApp {
-    private const val CH = "sms"
     const val ACTION_CHAT = "com.flashon.wallet.CHAT"
 
     fun isDefault(ctx: Context): Boolean = try {
@@ -109,33 +107,13 @@ object SmsApp {
         return thread
     }
 
-    /** The messages channel: loud like an SMS app (sound, vibration). "sms" was the first one, made quieter by some phones. */
-    const val CH_MSGS = "msgs"
+    /** The messages channel (see [Tone]: the old "msgs" stayed silent on the Infinix). */
+    const val CH_MSGS = Tone.CH_MSGS
 
-    private fun channel(ctx: Context): NotificationManager? {
-        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return null
-        if (nm.getNotificationChannel(CH_MSGS) == null) {
-            try { nm.deleteNotificationChannel(CH) } catch (_: Exception) { }
-            nm.createNotificationChannel(NotificationChannel(CH_MSGS, "الرسايل", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "كل رسالة بتوصل الموبايل، بصوت زي تطبيق الرسايل"
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 250, 150, 250)
-                enableLights(true)
-                setShowBadge(true)
-                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-                setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-            })
-        }
-        return nm
-    }
+    private fun channel(ctx: Context): NotificationManager? = Tone.channels(ctx)
 
     /** How loud the messages channel is now (4 = with sound and pop-up, less = quiet or off), for the screen and the log. */
-    fun channelLevel(ctx: Context): Int = try {
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (!nm.areNotificationsEnabled()) 0 else (channel(ctx)?.getNotificationChannel(CH_MSGS)?.importance ?: -1)
-    } catch (_: Exception) { -1 }
+    fun channelLevel(ctx: Context): Int = Tone.level(ctx, CH_MSGS)
 
     private fun canNotify(ctx: Context) = Build.VERSION.SDK_INT < 33 ||
         ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -159,9 +137,11 @@ object SmsApp {
      * A notification for a new SMS, like a messages app: with sound, the conversation's new messages, a «رد»
      * box to answer from the notification, and «اتقرت». Tapping it opens that conversation in «محافظي».
      */
-    fun notify(ctx: Context, store: Store, m: SmsReceiver.In, thread: Long) {
+    fun notify(ctx: Context, store: Store, m: SmsReceiver.In, thread: Long, money: Boolean = false) {
         if (!canNotify(ctx) || MainActivity.viewing(thread)) return
         val nm = channel(ctx) ?: return
+        // money in or out: the cashier sound; any other message: the phone's notification sound
+        val ch = if (money) Tone.CH_MONEY else CH_MSGS
         val id = noteId(thread, m.sender)
         val name = Names(ctx, store).of(m.sender) ?: m.sender
         val open = PendingIntent.getActivity(ctx, id,
@@ -171,7 +151,7 @@ object SmsApp {
         fun act(action: String) = Intent(ctx, SmsReplyReceiver::class.java).setAction(action)
             .putExtra("thread", thread).putExtra("addr", m.sender).putExtra("sub", m.sub)
         val read = PendingIntent.getBroadcast(ctx, id * 2, act(SmsReplyReceiver.READ), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val b = Notification.Builder(ctx, CH_MSGS)
+        val b = Notification.Builder(ctx, ch)
             .setSmallIcon(R.drawable.ic_stat)
             .setColor(0xFF1E5AA8.toInt())
             .setCategory(Notification.CATEGORY_MESSAGE)
@@ -195,7 +175,7 @@ object SmsApp {
         } else {
             b.setContentTitle(name).setContentText(m.body).setStyle(Notification.BigTextStyle().bigText(msgs.joinToString("\n") { it.first }))
         }
-        nm.notify(id, b.build())
+        Tone.post(ctx, nm, id, b.build(), ch)
     }
 
     /** A number one can answer (not a sender name like "VF-Cash"). */
@@ -559,8 +539,11 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 // saved first, so nothing is lost whatever happens next
                 val threads = all.map { m -> try { SmsApp.saveIncoming(app, m) } catch (_: Exception) { -1L } }
                 val isWallet = all.map { SmsSource.isWallet(it.sender, it.body) }
-                // every SMS gets the messages notification (with sound, opens the conversation), the wallet ones too
-                for (i in all.indices) try { SmsApp.notify(app, store, all[i], threads[i]) } catch (_: Exception) { }
+                // every SMS gets the messages notification (opens the conversation), the wallet ones too:
+                // money in or out with the cashier sound, the rest with the phone's notification sound
+                for (i in all.indices) try {
+                    SmsApp.notify(app, store, all[i], threads[i], isWallet[i] && Notifier.isMoney(store, all[i].raw()))
+                } catch (_: Exception) { }
                 val wallet = all.filterIndexed { i, _ -> isWallet[i] }
                 // the iPhone, then this phone's money notification and the screens
                 if (wallet.isNotEmpty()) try { SmsSource.deliver(app, wallet.map { it.raw() }, "dlv", SmsReceiver.lagOf(wallet)) } catch (_: Exception) { }

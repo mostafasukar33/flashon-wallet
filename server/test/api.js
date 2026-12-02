@@ -17,12 +17,13 @@ function seal(key, version, buf) {
 }
 function unseal(key, b) { const d = crypto.createDecipheriv('aes-256-gcm', key, b.subarray(1, 13)); d.setAuthTag(b.subarray(b.length - 16)); return Buffer.concat([d.update(b.subarray(13, b.length - 16)), d.final()]); }
 const snap = (key, balance) => seal(key, 1, zlib.gzipSync(Buffer.from(JSON.stringify(sample(balance)))));
+const MONTH = (() => { const d = new Date(Date.now() - 3600000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })();   // the sample transaction's month
 const sample = (balance) => ({ t: Date.now() - 120000, data: {
   version: '1.50', versionCode: 50, permission: true, txNotify: true, lines: {}, noLine: false,
   settings: {monthReceive: 200000, monthSend: 200000, daySend: 60000, dayReceiveOn: false, dayReceive: 60000, feesCount: true},
-  months: ['2026-11'],
+  months: [MONTH],
   now: [{w: 'vf', p: 'vf', own: '01000000000', label: 'فودافون كاش', hasData: true, balance, lastTime: Date.now(), monthReceived: 7000, monthSent: 500, daySent: 0, dayReceived: 0, receiveLeft: 193000, sendLeftMonth: 199500, sendLeftDay: 60000, receiveLeftDay: null, canSendNow: balance, locked: 0, limits: {monthReceive: 200000, monthSend: 200000, daySend: 60000, own: false}}],
-  summaries: {'2026-11': {vf: {inTotal: 7000, outTotal: 500, fees: 0, count: 2, start: 0, end: balance, received: 7000, sent: 500}}},
+  summaries: {[MONTH]: {vf: {inTotal: 7000, outTotal: 500, fees: 0, count: 2, start: 0, end: balance, received: 7000, sent: 500}}},
   txs: [{id: 'a1', w: 'vf', p: 'vf', type: 'in', kind: 'استلام', amount: 7000, fee: 0, balance, phone: '01011112222', name: 'تجربة', smsName: 'تجربة', time: Date.now() - 3600000, how: 'words'}],
   unknown: [], bodies: {a1: 'رسالة تجربة: تم استلام مبلغ 7000 جنيه'},
   sms: {lines: [{sub: 3, unread: 1}, {sub: 5, unread: 0}], msgs: [
@@ -70,13 +71,13 @@ function wsOpen(port, path, tok) {
   const vk = crypto.generateKeyPairSync('ec', {namedCurve: 'prime256v1'}).privateKey.export({format: 'jwk'});
   const VPUB = b64(Buffer.concat([Buffer.from([4]), Buffer.from(vk.x, 'base64url'), Buffer.from(vk.y, 'base64url')]));
   // خدمة push تجريبية (مكان سيرفرات أبل)
-  const got = []; let status = 201;
-  const ps = http.createServer((q, r) => { const b = []; q.on('data', d => b.push(d)); q.on('end', () => { got.push({path: q.url, h: q.headers, body: Buffer.concat(b)}); r.writeHead(status); r.end(); }); });
+  const got = []; let status = 201, bstatus = 200;   // bstatus: Bark's server (/bark/…)
+  const ps = http.createServer((q, r) => { const b = []; q.on('data', d => b.push(d)); q.on('end', () => { got.push({path: q.url, h: q.headers, body: Buffer.concat(b)}); r.writeHead(q.url.startsWith('/bark') ? bstatus : status); r.end(); }); });
   await new Promise(r => ps.listen(0, '127.0.0.1', r));
   const PS = `http://127.0.0.1:${ps.address().port}`;
 
   const w = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', '/tmp/wallet-test-' + Date.now(),
-    '--var', 'VAPID_PUBLIC:' + VPUB, '--var', 'VAPID_PRIVATE:' + vk.d, '--var', 'PUSH_TEST:1'], {cwd: path.join(__dirname, '..'), stdio: 'pipe', detached: true});
+    '--var', 'VAPID_PUBLIC:' + VPUB, '--var', 'VAPID_PRIVATE:' + vk.d, '--var', 'PUSH_TEST:1', '--var', 'BARK_URL:' + PS + '/bark'], {cwd: path.join(__dirname, '..'), stdio: 'pipe', detached: true});
   let log = ''; w.stdout.on('data', d => log += d); w.stderr.on('data', d => log += d);
   try {
     for (let i = 0; i < 90 && !log.includes('Ready on'); i++) await new Promise(r => setTimeout(r, 500));
@@ -166,6 +167,50 @@ function wsOpen(port, path, tok) {
     eq('اشتراك ميت بيتشال لوحده', (await (await fetch(S + '/push', {method: 'POST', headers: phone(), body: seal(L.key, 2, Buffer.from(JSON.stringify(msgs)))})).json()).sent, 0);
     await fetch(S + '/sub', {method: 'POST', headers: {...viewer(), 'content-type': 'application/json'}, body: JSON.stringify(subj)});
 
+    console.log('صوت الكاشير على الآيفون (Bark)');
+    // نفس Sync.kt و view.html: مفتاح Bark من مفتاح اللينك، وكل إشعار مقفول AES-256-GCM زي ما Bark بيفتحه
+    const BA = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    const bkey = (() => { const d = crypto.createHmac('sha256', L.key).update('flashon-bark-v1').digest(); let k = ''; for (let i = 0; i < 32; i++) k += BA[d[i] % BA.length]; return k; })();
+    const bseal = o => { const r = crypto.randomBytes(12); let iv = ''; for (let i = 0; i < 12; i++) iv += BA[r[i] % BA.length];
+      const c = crypto.createCipheriv('aes-256-gcm', Buffer.from(bkey), Buffer.from(iv)); return {c: Buffer.concat([c.update(JSON.stringify(o)), c.final(), c.getAuthTag()]).toString('base64'), i: iv}; };
+    const bopen = x => { const b = Buffer.from(x.ciphertext, 'base64'), d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(bkey), Buffer.from(x.iv));
+      d.setAuthTag(b.subarray(b.length - 16)); return JSON.parse(Buffer.concat([d.update(b.subarray(0, b.length - 16)), d.final()])); };
+    const DEV = 'AbCdEfGhIjKlMnOpQrStUv';
+    const barkOn = (dev, h = viewer()) => fetch(S + '/bark', {method: 'POST', headers: {...h, 'content-type': 'application/json'}, body: JSON.stringify({device: dev, test: bseal({title: 'محافظي', body: 'تجربة', sound: 'paymentsuccess'})})});
+    const xb = async () => (await fetch(S, {headers: viewer()})).headers.get('x-bark');
+    eq('مقفول في الأول', await xb(), '0');
+    eq('تشغيله من غير باسورد مرفوض', (await barkOn(DEV, {})).status, 403);
+    eq('لينك Bark غلط مرفوض', (await barkOn('bad key!')).status, 400);
+    bstatus = 400;
+    eq('لو Bark مش عارف الجهاز مبيتشغلش', (await (await barkOn(DEV)).json()).ok, false);
+    eq('… ويفضل مقفول', await xb(), '0');
+    bstatus = 200;
+    eq('إشعار التجربة وصل Bark', (await (await barkOn(DEV)).json()).ok, true);
+    const bt = got[got.length - 1], btj = JSON.parse(bt.body);
+    eq('… على سيرفر Bark لنفس الجهاز', [bt.path, btj.device_key], ['/bark/push', DEV]);
+    eq('… وBark مش شايف غير بايتات مقفولة', Object.keys(btj).sort().join(','), 'ciphertext,device_key,iv');
+    eq('… والآيفون بيفتحه بمفتاح Bark', bopen(btj).body, 'تجربة');
+    eq('الصفحة بتعرف إنه شغال', await xb(), '1');
+    const push2 = items => fetch(S + '/push', {method: 'POST', headers: {...phone(), 'content-type': 'application/json'}, body: JSON.stringify({w: b64(seal(L.key, 2, Buffer.from(JSON.stringify(msgs)))), b: items})});
+    let n0 = got.length;
+    const r3 = await (await push2([bseal({title: '+7,000 ج من تجربة', body: 'فودافون كاش · الرصيد 8,713.70', sound: 'paymentsuccess', group: 'محافظي', level: 'timeSensitive'})])).json();
+    const s3 = got.slice(n0);
+    eq('إشعار الفلوس راح Bark', r3.bark, true);
+    eq('… مرة واحدة من غير الإشعار العادي (علشان ميتكررش)', s3.map(x => x.path), ['/bark/push']);
+    eq('… وBark مش شايف المبلغ', s3[0].body.includes(Buffer.from('7,000')), false);
+    eq('… والآيفون بيفتحه وفيه صوت الكاشير', bopen(JSON.parse(s3[0].body)).sound, 'paymentsuccess');
+    eq('إشعار Bark بشكل غلط بيتشال', (await (await push2([{c: 'not base64!', i: 'short'}])).json()).bark, false);
+    bstatus = 500;
+    n0 = got.length;
+    const r4 = await (await push2([bseal({title: 'x', body: 'y'})])).json();
+    eq('لو Bark وقع بيبعت الإشعار العادي', [r4.bark, r4.sent], [false, 1]);
+    bstatus = 200;
+    eq('التطبيق القديم (البايتات لوحدها) لسه شغال', (await (await fetch(S + '/push', {method: 'POST', headers: phone(), body: seal(L.key, 2, Buffer.from(JSON.stringify(msgs)))})).json()).sent, 1);
+    eq('شكل جديد من غير الإشعار العادي مرفوض', (await fetch(S + '/push', {method: 'POST', headers: {...phone(), 'content-type': 'application/json'}, body: '{"b":[]}'})).status, 400);
+    eq('قفله من غير باسورد مرفوض', (await fetch(S + '/bark', {method: 'DELETE'})).status, 403);
+    eq('قفله', (await fetch(S + '/bark', {method: 'DELETE', headers: viewer()})).status, 200);
+    eq('… ورجع الإشعار العادي', [await xb(), (await (await push2([bseal({title: 'x'})])).json()).sent], ['0', 1]);
+
     console.log('الصفحة');
     const page = await (await fetch(U + '/')).text();
     eq('الصفحة فيها وضع الاطلاع', page.includes('window.WalletView'), true);
@@ -197,7 +242,8 @@ function wsOpen(port, path, tok) {
     const txt = await pg.innerText('body');
     eq('الرصيد ظاهر على الآيفون', txt.includes('8,713.70'), true);
     eq('مفيش شريط تحت لما كله تمام', /آخر تحديث من الموبايل/.test(txt), false);
-    eq('مفيش تنبيه بطارية الأندرويد على الآيفون', await pg.locator('.minibat').count(), 0);
+    eq('مفيش تنبيه بطارية الأندرويد على الآيفون', await pg.locator('.minibat:not(.bark)').count(), 0);
+    eq('فيه زرار صوت الكاشير (Bark)', await pg.locator('.minibat.bark [data-act=bark]').count(), 1);
     eq('مفيش زرار إعدادات', await pg.isVisible('[data-act=settings]'), false);
     eq('الباسورد نفسه مش محفوظ', await pg.evaluate(() => JSON.stringify(localStorage).includes('secret123')), false);
     // زي أيقونة الآيفون: بتفتح /v/… في مكان تخزين لوحده، فبيطلب الباسورد مرة واحدة ويفتح
@@ -212,6 +258,22 @@ function wsOpen(port, path, tok) {
     eq('نص الرسالة بيظهر', (await pg.innerText('#sheet')).includes('رسالة تجربة'), true);
     eq('مفيش أزرار تصحيح', await pg.locator('#sheet [data-act=settype]').count(), 0);
     await pg.evaluate(() => document.getElementById('sheetBg').click());
+    // صوت الكاشير: الصفحة بتعمل نفس مفتاح Bark اللي الأندرويد بيقفل بيه، وبتبعت إشعار تجربة
+    await pg.waitForTimeout(300);
+    await pg.click('.minibat.bark [data-act=bark]'); await pg.waitForSelector('#bkkey');
+    eq('مفتاح Bark على الآيفون هو نفس اللي الأندرويد بيقفل بيه', (await pg.innerText('#bkkey')).trim(), bkey);
+    await pg.fill('#bkurl', 'https://api.day.app/' + DEV + '/هنا');
+    n0 = got.length;
+    await pg.click('[data-bk=test]');
+    await pg.waitForFunction(() => /اتبعت/.test(document.getElementById('bkmsg').textContent), null, {timeout: 10000}).catch(() => {});
+    await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-barksheet.png'});
+    const pt = got.slice(n0).find(x => x.path === '/bark/push');
+    eq('إشعار التجربة من الآيفون بيتفتح بنفس المفتاح وفيه صوت الكاشير', pt && bopen(JSON.parse(pt.body)).sound, 'paymentsuccess');
+    eq('… وBark اتشغل', await xb(), '1');
+    await pg.evaluate(() => document.getElementById('sheetBg').click()); await pg.waitForTimeout(300);
+    eq('زرار «صوت الكاشير شغال» ظاهر', await pg.locator('.pill[data-act=bark]').count(), 1);
+    await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-bark.png'});
+    await fetch(S + '/bark', {method: 'DELETE', headers: viewer()});
     // ملف الإشعارات بيفتح الإشعار بالمفتاح المحفوظ على الآيفون
     let sw = ctx.serviceWorkers()[0]; for (let i = 0; !sw && i < 20; i++) { await pg.waitForTimeout(250); sw = ctx.serviceWorkers()[0]; }
     const sealedPush = [...seal(L.key, 2, Buffer.from(JSON.stringify(msgs)))];

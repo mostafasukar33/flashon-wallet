@@ -589,6 +589,16 @@ class MainActivity : Activity() {
             }
         }
 
+        /** «جرّب صوت الكاشير»: a sample money notification, with the sound the real ones make. */
+        @JavascriptInterface
+        fun testTone() {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                main.post { openNotif() }; return
+            }
+            val app = applicationContext
+            Thread { try { Notifier.post(app, 299, "+500 ج من تجربة", "ده صوت الكاشير اللي هيجيلك مع كل فلوس تدخل أو تخرج 💰", Tone.CH_MONEY) } catch (_: Exception) { } }.start()
+        }
+
         /** Transfers asked from the iPhone: on or off (needs the link on). */
         @JavascriptInterface
         fun setXferRemote(on: Boolean) {
