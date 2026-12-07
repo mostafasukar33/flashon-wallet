@@ -37,7 +37,7 @@ body.chatting #vnote{display:none}
   var k64=lget('wv_k'), proof=lget('wv_p'), keyP=null;
   function idb(fn){ try{ var r=indexedDB.open('wv',1); r.onupgradeneeded=function(){ r.result.createObjectStore('k'); }; r.onsuccess=function(){ try{ var t=r.result.transaction('k','readwrite'); fn(t.objectStore('k')); }catch(e){} }; }catch(e){} }
   function remember(k,p){ k64=k; proof=p; keyP=null; lset('wv_k',k); lset('wv_p',p); idb(function(s){ s.put(k,'key'); }); }
-  function forget(){ k64=null; proof=null; keyP=null; ['wv_k','wv_p','wv_blob','wv_at'].forEach(ldel); idb(function(s){ s.delete('key'); }); }
+  function forget(){ k64=null; proof=null; keyP=null; ['wv_k','wv_p','wv_blob','wv_at','wv_read'].forEach(ldel); idb(function(s){ s.delete('key'); }); }
   function key(){ return keyP || (keyP=crypto.subtle.importKey('raw', unb64(k64), {name:'AES-GCM'}, false, ['decrypt'])); }
   /* a transfer request for the Android, locked with the same key (version 3, bound to its use like Sync.kt checks) */
   var CMD_AAD=new TextEncoder().encode('flashon-cmd-v3');
@@ -298,6 +298,17 @@ body.chatting #vnote{display:none}
     viewing:function(){},   // every redraw says which conversation is open (an Android thing): nothing to do here, and no "Android only" toast
     live:function(){ return live; },
     devState:function(){ return k64 ? {s:dev, seen:seen} : null; },
+    /* conversations opened here: the Android marks them read too (locked like a transfer). cb(true) once the server has it */
+    markRead:function(j, cb){
+      var list; try{ list=JSON.parse(j); }catch(e){ return; }
+      if (!k64 || !list || !list.length) { if (cb) cb(false); return; }
+      lockCmd({k:'read', id:rid(), t:Date.now(), list:list.slice(0,20)}).then(function(body){
+        return fetch('/api/s/'+id+'/cmd', {method:'POST', cache:'no-store', headers:{'X-Sub':proof,'Content-Type':'application/octet-stream'}, body:body});
+      }).then(function(r){
+        if (cb) cb(r.ok);
+        if (r.ok) r.json().then(function(res){ live=res.live?'1':'0'; soon(); }, function(){});
+      }, function(){ if (cb) cb(false); });
+    },
     /* «إشعارات الآيفون»: what to pass on from the Android, changed here and run there (locked like a transfer) */
     setRelay:function(j){
       var o; try{ o=JSON.parse(j); }catch(e){ return; }

@@ -474,6 +474,17 @@ function wsOpen(port, path, tok) {
     // رجوع زي الآيفون: رجوع المتصفح (السحب) بيرجع شاشة
     await pg.goBack(); await pg.waitForTimeout(400);
     eq('الرجوع بيرجع لقايمة الرسايل', (await pg.innerText('body')).includes('رسالة جديدة') && await pg.locator('[data-act=smstab]').count() === 2, true);
+    // المحادثة اللي اتفتحت على الآيفون بقت مقروءة: هنا على طول، والأندرويد بيتطلب منه يعلّمها مقروءة لحد آخر رسالة اتشافت
+    eq('المحادثة اللي اتفتحت مبقاش عليها علامة جديدة', await pg.locator('[data-act=smstab][data-sub="3"] .cnt, .th.un').count(), 0);
+    eq('… وخط 1 بقى «مفيش جديد»', (await pg.innerText('[data-act=smstab][data-sub="3"]')).includes('مفيش جديد'), true);
+    await pg.waitForTimeout(2000);
+    let rds = (await (await fetch(C, {headers: phone()})).json()).cmds.map(x => openCmd(L.key, Buffer.from(x.b, 'base64url'))).filter(x => x && x.k === 'read');
+    eq('طلب «اتقرت» راح للأندرويد مقفول، للمحادثة دي بس ولحد آخر رسالة اتشافت', rds.length === 1 && rds[0].list.length === 1 && rds[0].list[0].th === '11' && rds[0].list[0].a === 'VF-Cash' && rds[0].list[0].upto > Date.now() - 3600000, true);
+    await pg.evaluate(() => App.reload()); await pg.waitForTimeout(800);
+    eq('… والأندرويد لسه مرفعش: فاضلة مقروءة على الآيفون', await pg.locator('.th.un').count(), 0);
+    await pg.waitForTimeout(1800);
+    eq('… ومبيبعتش الطلب تاني', (await (await fetch(C, {headers: phone()})).json()).cmds.length, 1);
+    await fetch(C + '?upto=999', {method: 'DELETE', headers: phone()});
     // إرسال رسالة من الآيفون: بتتقفل وتتبعت للأندرويد يبعتها من خطه
     await pg.click('[data-act=smstab][data-sub="5"]'); await pg.waitForTimeout(200);
     await pg.click('[data-act=chat] >> nth=0'); await pg.waitForTimeout(400);

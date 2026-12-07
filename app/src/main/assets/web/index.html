@@ -1280,8 +1280,48 @@ function viewChat(id){
   VPEND.forEach(function(p){ if (p.to===addr) msgs.push({id:0, body:p.body, time:p.at, out:true, st:1, err:''}); });
   return {id:String(id||''), addr:addr, name:f[2]||null, sub:f[6]!=null?f[6]:S.smsSub, subs:((D.sms&&D.sms.lines)||[]).map(function(l){return l.sub}), unread:0, msgs:msgs};
 }
+/* on the iPhone: a conversation opened here is read here at once, and the Android is asked to mark it read too
+   (it takes it within minutes). Kept on this iPhone until the Android's upload says it's read there. */
+var VREAD=(function(){ try{ return JSON.parse(localStorage.getItem('wv_read')||'{}')||{}; }catch(e){ return {}; } })(), vReadT=null;
+function vReadSave(){ try{ localStorage.setItem('wv_read', JSON.stringify(VREAD)); }catch(e){} }
+function vApplyRead(fresh){
+  if (!VIEW || !D || !D.sms || !D.sms.msgs) return;
+  var m=D.sms.msgs, ls=D.sms.lines||[], ch=false, now=Date.now();
+  Object.keys(VREAD).forEach(function(id){
+    var e=VREAD[id], left=m.filter(function(r){ return String(r[0])===id && !r[5] && !r[7] && r[4]<=e.t; });
+    if (fresh) {
+      if ((!left.length && e.ok) || now-e.at>2*86400000) { delete VREAD[id]; ch=true; return; }   // the Android did it (or too old)
+      if (left.length && e.ok && now-(e.sent||0)>11*60000) { e.ok=false; ch=true; }   // the request ran out on the server before the Android took it: again
+    }
+    left.forEach(function(r){ r[7]=1; var l=ls.filter(function(x){ return x.sub===r[6]; })[0]||ls[0]; if (l && l.unread>0) l.unread--; });
+  });
+  if (ch) vReadSave();
+  vReadSend();
+}
+function vReadChat(id){
+  if (!VIEW || !id || !D || !D.sms || document.visibilityState==='hidden') return;
+  var up=0, addr='';
+  (D.sms.msgs||[]).forEach(function(r){ if (String(r[0])===String(id) && !r[5] && !r[7] && r[4]>up) { up=r[4]; addr=r[1]; } });
+  if (!up) return;
+  var e=VREAD[id];
+  VREAD[id]={t:Math.max(up, e?e.t:0), at:Date.now(), a:String(addr||'').slice(0,32), ok:false};
+  vReadSave(); vApplyRead(false);
+}
+function vReadSend(){
+  function due(){ return Object.keys(VREAD).filter(function(id){ var e=VREAD[id]; return !e.ok && !(e.try && Date.now()-e.try<60000); }); }
+  if (vReadT || !due().length) return;
+  vReadT=setTimeout(function(){   // a moment later, so a few conversations go in one request
+    vReadT=null;
+    var ids=due().slice(0,20); if (!ids.length) return;
+    ids.forEach(function(id){ VREAD[id].try=Date.now(); });
+    B.markRead(JSON.stringify(ids.map(function(id){ return {th:id, a:VREAD[id].a||'', upto:VREAD[id].t}; })), function(ok){
+      if (ok) ids.forEach(function(id){ if (VREAD[id]) { VREAD[id].ok=true; VREAD[id].sent=Date.now(); } });
+      vReadSave();
+    });
+  }, 1500);
+}
 function loadThreads(){ if (VIEW) { SMS.threads=viewThreads(); SMS.lines=(D.sms&&D.sms.lines)||[]; if (S.screen==='sms') { var y=window.scrollY; render(); window.scrollTo(0,y); } } else B.loadThreads(); }
-function loadChat(id, addr){ if (VIEW) { SMS.chat=viewChat(id); S.chatId=String(id); if (S.screen==='chat') drawChat(); } else B.loadChat(id, addr); }
+function loadChat(id, addr){ if (VIEW) { vReadChat(id); SMS.chat=viewChat(id); S.chatId=String(id); if (S.screen==='chat') drawChat(); } else B.loadChat(id, addr); }
 var KINDS=[['all','الكل'],['p','👤 أشخاص'],['w','💰 محافظ'],['o','🔑 أكواد'],['s','📢 خدمات وعروض']];
 function kindIcon(k){ return k==='w'?'💰':k==='o'?'🔑':k==='s'?'📢':''; }
 function smsCanSend(){ return !VIEW || !!(X().remote); }
@@ -1361,7 +1401,7 @@ function composeBar(){
     '<button data-act="send">ابعت</button></div></div>';
 }
 function chatScreen(){
-  if (VIEW && S.chatId) SMS.chat=viewChat(S.chatId);
+  if (VIEW && S.chatId) { vReadChat(S.chatId); SMS.chat=viewChat(S.chatId); }
   return '<div class="wrap"><button class="back" data-act="back">→ رجوع</button><div class="col" style="gap:2px" id="chatHead">'+chatHead()+'</div>'+
     '<div class="chat" id="chat">'+chatBody()+'</div></div>'+composeBar();
 }
@@ -1617,6 +1657,7 @@ document.addEventListener('input', function(e){
 /* ---------- entry points used by the phone ---------- */
 function applyData(json){
   try { D=JSON.parse(json); } catch(e){ return; }
+  vApplyRead(true);
   if (!S.month || D.months.indexOf(S.month)<0) S.month=D.months[0];
   if (S.filter!=='all' && !D.now.some(function(n){return n.w===S.filter})) S.filter='all';
   // on opening, show the wallet that can send the most right now (by its limits)

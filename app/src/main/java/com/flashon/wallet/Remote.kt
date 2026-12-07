@@ -56,6 +56,7 @@ object Remote {
         val age = System.currentTimeMillis() - c.optLong("t")
         if (c.optString("k") == "sms") { sms(app, store, c, age); return }
         if (c.optString("k") == "set") { set(app, store, c, age); return }
+        if (c.optString("k") == "read") { read(app, store, c, age); return }
         if (c.optString("k") != "xfer") return
         val to = c.optString("to"); val a = c.optString("a"); val w = c.optString("w")
         val base = JSONObject().put("to", to.take(20)).put("a", a.toLongOrNull() ?: 0).put("from", "iphone").put("w", w)
@@ -105,6 +106,27 @@ object Remote {
         val r = c.optJSONObject("relay") ?: return
         Relay.setPrefs(app, store, r)
         MainActivity.refreshIfOpen()
+        try { Sync.pushIfOn(app, store) } catch (_: Exception) { }
+    }
+
+    /**
+     * Conversations opened on the iPhone ({list: [{th: thread, a: address, upto: its newest message there}]}): read here
+     * too, only up to what the iPhone showed (a message that came after stays unread), and their notifications go.
+     */
+    private fun read(app: Context, store: Store, c: JSONObject, age: Long) {
+        if (age > MAX_AGE || age < -3 * 60_000L) return
+        val list = c.optJSONArray("list") ?: return
+        var n = 0
+        for (i in 0 until minOf(list.length(), 30)) {
+            val o = list.optJSONObject(i) ?: continue
+            val th = o.optString("th").toLongOrNull() ?: continue
+            val upto = o.optLong("upto")
+            if (upto <= 0) continue
+            SmsApp.markRead(app, th, o.optString("a").take(40), upto)
+            n++
+        }
+        if (n == 0) return
+        MainActivity.smsChanged()
         try { Sync.pushIfOn(app, store) } catch (_: Exception) { }
     }
 

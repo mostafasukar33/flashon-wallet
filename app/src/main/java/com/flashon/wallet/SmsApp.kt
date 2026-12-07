@@ -181,11 +181,12 @@ object SmsApp {
     /** A number one can answer (not a sender name like "VF-Cash"). */
     fun canReply(addr: String) = addr.count { it.isDigit() } >= 3 && addr.none { it.isLetter() }
 
-    /** Marks a conversation read (and its notification goes). */
-    fun markRead(ctx: Context, thread: Long, addr: String) {
+    /** Marks a conversation read (and its notification goes). With [upto], only the messages up to that time (what the iPhone showed). */
+    fun markRead(ctx: Context, thread: Long, addr: String, upto: Long = 0L) {
         if (thread > 0 && isDefault(ctx)) try {
             ctx.contentResolver.update(Telephony.Sms.CONTENT_URI, ContentValues().apply { put(Telephony.Sms.READ, 1); put(Telephony.Sms.SEEN, 1) },
-                Telephony.Sms.THREAD_ID + "=? AND " + Telephony.Sms.READ + "=0", arrayOf(thread.toString()))
+                Telephony.Sms.THREAD_ID + "=? AND " + Telephony.Sms.READ + "=0" + (if (upto > 0) " AND " + Telephony.Sms.DATE + "<=?" else ""),
+                if (upto > 0) arrayOf(thread.toString(), upto.toString()) else arrayOf(thread.toString()))
         } catch (_: Exception) { }
         cancelNote(ctx, thread, addr)
     }
