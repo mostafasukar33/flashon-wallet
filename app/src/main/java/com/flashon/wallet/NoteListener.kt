@@ -32,6 +32,8 @@ class NoteListener : NotificationListenerService() {
             private set
         @Volatile var connectedAt = 0L
             private set
+        /** «إشعارات الآيفون» reads each notification here, not on the main thread. */
+        private val bg by lazy { Handler(HandlerThread("relay").also { it.start() }.looper) }
 
         /** SMS apps by their package, besides whichever is the phone's SMS app right now. */
         private val SMS_APPS = setOf(
@@ -113,6 +115,9 @@ class NoteListener : NotificationListenerService() {
         val s = sbn ?: return
         // a transfer is running and the phone shows Vodafone's answer as a notification
         Xfer.job?.let { j -> if (!j.done) try { Xfer.onNote(this, s.packageName, s.notification) } catch (_: Exception) { } }
+        // «إشعارات الآيفون»: the apps the user picked, and missed calls when the call log isn't allowed
+        val app = applicationContext
+        bg.post { try { Relay.note(app, s) } catch (_: Exception) { } }
 
         if (!maybeSms(this, s.packageName, s.notification)) return
         WatchService.saw("ntf")

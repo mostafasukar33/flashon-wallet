@@ -42,6 +42,7 @@ class MainActivity : Activity() {
         private const val REQ_CONTACTS = 14
         private const val REQ_SEND = 15
         private const val REQ_CALL = 16
+        private const val REQ_CALLLOG = 17
     }
 
     private lateinit var web: WebView
@@ -231,7 +232,14 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_CONTACTS) { smsChanged(); return }
-        if (requestCode == REQ_CALL) { reloadUi(); return }
+        if (requestCode == REQ_CALL) { reloadUi(); WatchService.start(this); return }
+        if (requestCode == REQ_CALLLOG) {
+            // from now on (the old missed calls aren't news), and the watcher listens to the call log
+            val app = applicationContext
+            Thread { try { Relay.calls(app) } catch (_: Exception) { }; reloadUi() }.start()
+            stopService(Intent(this, WatchService::class.java)); WatchService.start(this)
+            return
+        }
         if (requestCode == REQ_SEND) { js("window.App&&App.onSendPerm&&App.onSendPerm(" + (checkSelfPermission(Manifest.permission.SEND_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED) + ")"); return }
         if (requestCode == REQ_NOTE) { WatchService.start(this); reloadUi(); return }   // shows the "محافظي شغال" line now
         if (requestCode == REQ_SMS) {
@@ -604,6 +612,22 @@ class MainActivity : Activity() {
             }
             val app = applicationContext
             Thread { try { Notifier.post(app, 299, "+500 ج من تجربة", "ده صوت الكاشير اللي هيجيلك مع كل فلوس تدخل أو تخرج 💰", Tone.CH_MONEY) } catch (_: Exception) { } }.start()
+        }
+
+        // ---------- «إشعارات الآيفون» and «حالة الأندرويد» ----------
+
+        /** Some of the choices changed on this phone's screen ({codes: true…} or {apps: […]}). */
+        @JavascriptInterface
+        fun setRelay(json: String) {
+            val j = try { JSONObject(json) } catch (_: Exception) { return }
+            val app = applicationContext
+            Thread { try { Relay.setPrefs(app, store, j) } catch (_: Exception) { }; reloadUi() }.start()
+        }
+
+        /** "Call logs": missed calls on this phone's lines go to the iPhone. */
+        @JavascriptInterface
+        fun askCallLog() {
+            main.post { requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG), REQ_CALLLOG) }
         }
 
         /** Transfers asked from the iPhone: on or off (needs the link on). */

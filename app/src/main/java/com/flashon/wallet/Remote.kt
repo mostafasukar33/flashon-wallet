@@ -55,6 +55,7 @@ object Remote {
         if (cid.length < 8 || seen(store, cid)) return
         val age = System.currentTimeMillis() - c.optLong("t")
         if (c.optString("k") == "sms") { sms(app, store, c, age); return }
+        if (c.optString("k") == "set") { set(app, store, c, age); return }
         if (c.optString("k") != "xfer") return
         val to = c.optString("to"); val a = c.optString("a"); val w = c.optString("w")
         val base = JSONObject().put("to", to.take(20)).put("a", a.toLongOrNull() ?: 0).put("from", "iphone").put("w", w)
@@ -92,6 +93,18 @@ object Remote {
         val sub = c.optInt("sub", -1)
         SmsApp.send(app, to, body, if (SmsApp.valid(sub)) sub else -1)
         MainActivity.smsChanged()
+        try { Sync.pushIfOn(app, store) } catch (_: Exception) { }
+    }
+
+    /**
+     * «إشعارات الآيفون» changed on the iPhone ({relay: {codes: true, apps: […]…}}): only those choices, nothing else
+     * (not transfers, not the link), and the iPhone sees them with the next upload.
+     */
+    private fun set(app: Context, store: Store, c: JSONObject, age: Long) {
+        if (age > MAX_AGE || age < -3 * 60_000L) return
+        val r = c.optJSONObject("relay") ?: return
+        Relay.setPrefs(app, store, r)
+        MainActivity.refreshIfOpen()
         try { Sync.pushIfOn(app, store) } catch (_: Exception) { }
     }
 
@@ -147,7 +160,7 @@ object Remote {
     fun keep(ctx: Context) {
         val app = ctx.applicationContext
         val store = Store(app)
-        if (!enabled(store)) { stop(app); return }
+        if (!enabled(store)) { stop(app); if (Status.enabled(store)) Beat.next(app); return }
         Beat.next(app)
         watchNet(app)
         val t = thread
@@ -161,7 +174,8 @@ object Remote {
         t?.interrupt()
         try { ws?.close() } catch (_: Exception) { }
         ws = null; state = "off"
-        Beat.cancel(ctx.applicationContext)
+        // the beat stays for «حالة الأندرويد» while the link is on
+        if (!Status.enabled(Store(ctx.applicationContext))) Beat.cancel(ctx.applicationContext)
     }
 
     /** A ping (the server answers "pong" without waking up); no answer since the last one = the line died. */
@@ -227,8 +241,9 @@ object Remote {
 }
 
 /**
- * Every few minutes while transfers from the iPhone are on: keeps the quiet connection alive (a ping) or
- * opens it again. A plain alarm, not the ⏰ kind, so nothing shows at the top.
+ * Every few minutes while the link is on: «حالة الأندرويد» to the server (so it knows the phone is there), and
+ * while transfers from the iPhone are on, keeps the quiet connection alive (a ping) or opens it again.
+ * A plain alarm, not the ⏰ kind, so nothing shows at the top.
  */
 class Beat : BroadcastReceiver() {
     companion object {
@@ -252,8 +267,9 @@ class Beat : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         WatchService.saw("beat")
-        SmsSource.awake(context, "beat", 15_000L)
+        SmsSource.awake(context, "beat", 20_000L)
         Remote.keep(context)
+        Status.soon(context)
         if (!WatchService.running) WatchService.start(context)
     }
 }

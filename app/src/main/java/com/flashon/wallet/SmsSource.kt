@@ -114,10 +114,12 @@ object SmsSource {
     fun catchUp(ctx: Context, via: String = "box") {
         if (!hasPermission(ctx)) return
         val store = Store(ctx)
-        if (store.getLong("fullScanV") < FULL_SCAN_VERSION) { scanInbox(ctx); return }
+        if (store.getLong("fullScanV") < FULL_SCAN_VERSION) { scanInbox(ctx); try { Relay.inbox(ctx) } catch (_: Exception) { }; return }
         val startedAt = System.currentTimeMillis()
         deliver(ctx, readInbox(ctx, (store.getLong("lastScan") - 3L * 24 * 3600 * 1000).coerceAtLeast(0L)), via)
         store.putLong("lastScan", startedAt)
+        // «إشعارات الآيفون»: the other SMS (codes, people…), when the phone's own SMS app saved them
+        try { Relay.inbox(ctx) } catch (_: Exception) { }
     }
 
     /**

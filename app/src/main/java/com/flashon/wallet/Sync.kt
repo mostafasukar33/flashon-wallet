@@ -118,12 +118,19 @@ object Sync {
         } catch (_: Exception) { null }
     }
 
-    /** [version][iv 12][AES-GCM(data) + tag]. Version 1 = gzipped screen data, 2 = a notification, 3 = a request from the iPhone. */
-    private fun seal(store: Store, version: Int, data: ByteArray): ByteArray {
+    /** Bound into the phone's state (version 4), so it can't pass for anything else (same in view.html). */
+    val STAT_AAD = "flashon-stat-v1".toByteArray(Charsets.US_ASCII)
+
+    /**
+     * [version][iv 12][AES-GCM(data) + tag]. Version 1 = gzipped screen data, 2 = a notification, 3 = a request
+     * from the iPhone, 4 = this phone's state («حالة الأندرويد»).
+     */
+    private fun seal(store: Store, version: Int, data: ByteArray, aad: ByteArray? = null): ByteArray {
         val key = unb64(store.getStr("sync_key") ?: throw IllegalStateException())
         val iv = random(12)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+        if (aad != null) cipher.updateAAD(aad)
         val sealed = cipher.doFinal(data)
         return byteArrayOf(version.toByte()) + iv + sealed
     }
@@ -151,6 +158,7 @@ object Sync {
             ";def=" + (if (SmsApp.isDefault(ctx)) 1 else 0) + ";smsch=" + SmsApp.channelLevel(ctx) + ";sl=" + smsc + ";se=" + (Store(ctx).getStr("sms_last") ?: "") +
             ";nl=" + (if (NoteListener.granted(ctx)) 1 else 0) + (if (NoteListener.connected) "c" else "") +
             ";acc=" + (if (Xfer.accOn(ctx)) 1 else 0) + ";rx=" + (if (Xfer.remoteOn(Store(ctx))) 1 else 0) + Remote.diag() +
+            (try { Relay.diag(ctx, Store(ctx)) } catch (_: Exception) { "" }) +
             (try { Tone.diag(ctx) } catch (_: Exception) { "" }) +
             ";snd=" + (if (ctx.checkSelfPermission(android.Manifest.permission.SEND_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED) 1 else 0) +
             ";v=" + try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode } catch (_: Exception) { 0 }
@@ -167,7 +175,7 @@ object Sync {
         if (!isOn(store) || msgs.isEmpty()) return
         val now = System.currentTimeMillis()
         val arr = JSONArray()
-        for (m in msgs) arr.put(JSONObject().put("title", m.title).put("body", m.text).put("tag", m.tag).put("cash", m.cash))
+        for (m in msgs) arr.put(msgJson(m))
         if (!sendPush(store, arr)) {
             synchronized(PENDING_LOCK) {
                 val q = pending(store)
@@ -176,6 +184,10 @@ object Sync {
             }
             PushRetry.schedule(ctx)
         }
+    }
+
+    private fun msgJson(m: Notifier.Msg): JSONObject = JSONObject().put("title", m.title).put("body", m.text).put("tag", m.tag).put("cash", m.cash).apply {
+        m.group?.let { put("group", it) }; m.level?.let { put("level", it) }; m.copy?.let { put("copy", it) }; m.url?.let { put("url", it) }
     }
 
     private fun pending(store: Store): JSONArray = try { JSONArray(store.getStr("sync_pending") ?: "[]") } catch (_: Exception) { JSONArray() }
@@ -239,11 +251,31 @@ object Sync {
         for (i in 0 until minOf(arr.length(), 10)) {
             val m = arr.optJSONObject(i) ?: continue
             val o = JSONObject().put("title", m.optString("title")).put("body", m.optString("body"))
-                .put("group", "محافظي").put("level", "timeSensitive")
+                .put("group", m.optString("group").ifBlank { "محافظي" }).put("level", m.optString("level").ifBlank { "timeSensitive" })
             if (m.optBoolean("cash")) o.put("sound", BARK_CASH)
+            // a code: Bark's «Copy» on the notification (hold it down) copies it; a call: tapping it calls back from the iPhone
+            m.optString("copy").takeIf { it.isNotBlank() }?.let { o.put("copy", it) }
+            m.optString("url").takeIf { it.isNotBlank() }?.let { o.put("url", it) }
             try { out.put(barkSeal(key, o.toString())) } catch (_: Exception) { }
         }
         return out
+    }
+
+    /**
+     * «حالة الأندرويد»: this phone's state, locked, for the iPhone; and the "off the internet" notification, locked
+     * now, that the server sends if it hears nothing for 15 minutes (null = that alert is off). Returns the server's
+     * answer ({back: when it told the iPhone the phone was gone, cmds: requests waiting}), or null. Blocking.
+     */
+    fun stat(ctx: Context, store: Store, state: JSONObject, off: Notifier.Msg?): JSONObject? {
+        val id = store.getStr("sync_id") ?: return null
+        if (!isOn(store)) return null
+        val body = JSONObject().put("s", b64(seal(store, 4, state.toString().toByteArray(Charsets.UTF_8), STAT_AAD)))
+        if (off != null) {
+            val arr = JSONArray().put(msgJson(off))
+            body.put("w", b64(seal(store, 2, arr.toString().toByteArray(Charsets.UTF_8)))).put("b", barkItems(store, arr))
+        }
+        val r = call("POST", "/api/s/$id/stat", store, body.toString().toByteArray(Charsets.UTF_8), emptyMap(), read = true, type = "application/json")
+        return if (r.first in 200..299) try { JSONObject(r.second) } catch (_: Exception) { JSONObject() } else null
     }
 
     /** Called after every screen rebuild; uploads only when something changed. Blocking. */

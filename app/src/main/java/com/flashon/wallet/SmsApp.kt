@@ -547,6 +547,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 val wallet = all.filterIndexed { i, _ -> isWallet[i] }
                 // the iPhone, then this phone's money notification and the screens
                 if (wallet.isNotEmpty()) try { SmsSource.deliver(app, wallet.map { it.raw() }, "dlv", SmsReceiver.lagOf(wallet)) } catch (_: Exception) { }
+                // «إشعارات الآيفون»: the other ones (a code, a person…), right after the wallet ones
+                try { Relay.inbox(app) } catch (_: Exception) { }
                 MainActivity.smsChanged()
                 // the iPhone's messages tabs too (locked with the link's password like the rest)
                 if (Sync.isOn(store)) try { Sync.pushIfOn(app, store) } catch (_: Exception) { }

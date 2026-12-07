@@ -406,5 +406,22 @@ fun main() {
     val cb = Parser.parse(RawSms("cb", "VF-Cash", "تم إضافة 20 جنيه كاش باك إلى محفظتك. رصيد محفظتك الحالي 520 جنيه", 0))
     check("ad: a real cashback still counts", cb != null && cb.amount == 20.0 && cb.type == TxType.IN && cb.balance == 520.0, cb)
 
+    // ---- the iPhone's notification for the other SMS: what kind, and the code written big ----
+    check("code: english OTP", SmsKind.code("Your OTP is 482913. Do not share it with anyone.") == "482913", SmsKind.code("Your OTP is 482913. Do not share it with anyone."))
+    check("code: google style", SmsKind.code("G-482913 is your Google verification code.") == "482913", SmsKind.code("G-482913 is your Google verification code."))
+    check("code: arabic digits", SmsKind.code("رمز التحقق الخاص بك هو ٤٨٢٩") == "4829", SmsKind.code("رمز التحقق الخاص بك هو ٤٨٢٩"))
+    check("code: minutes aren't it", SmsKind.code("كود التفعيل 5521 صالح لمدة 10 دقائق") == "5521", SmsKind.code("كود التفعيل 5521 صالح لمدة 10 دقائق"))
+    check("code: a price isn't it", SmsKind.code("خصم 1500 جنيه على أول طلب، استخدم الكود 7788") == "7788", SmsKind.code("خصم 1500 جنيه على أول طلب، استخدم الكود 7788"))
+    check("code: closest to the word", SmsKind.code("Order 99812 shipped. Your delivery code is 3141") == "3141", SmsKind.code("Order 99812 shipped. Your delivery code is 3141"))
+    check("code: a phone number isn't it", SmsKind.code("اتصل بنا على 01012345678 لو محتاج الكود") == null, SmsKind.code("اتصل بنا على 01012345678 لو محتاج الكود"))
+    check("code: no code word", SmsKind.code("عرض 2026 الجديد من فودافون") == null)
+    check("code: a word ending in le", SmsKind.code("Your single use code: 6612") == "6612", SmsKind.code("Your single use code: 6612"))
+    check("kind: code from a bank", SmsKind.kind("CIB", "Your OTP is 482913") == SmsKind.CODE)
+    check("kind: a person", SmsKind.kind("+201099990000", "تمام وصلت") == SmsKind.PERSON)
+    check("kind: a short number is a service", SmsKind.kind("6060", "باقتك هتخلص بكرة") == SmsKind.SERVICE)
+    check("kind: an offer", SmsKind.kind("Vodafone", "عرض جديد: 2 جيجا ب 20 جنيه") == SmsKind.SERVICE)
+    check("kind: wallet has its own", SmsKind.kind("VF-Cash", in1.body) == SmsKind.WALLET)
+    check("kind: a person's code", SmsKind.kind("01011112222", "كود البوابة 4455") == SmsKind.CODE)
+
     println(if (fails == 0) "ALL PASSED" else "$fails FAILED")
 }

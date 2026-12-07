@@ -24,6 +24,10 @@
     <!-- Vodafone Cash transfers by code (Xfer.kt): dial *9*7*…# on the wallet's SIM -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- «إشعارات الآيفون»: missed calls on this phone's lines (Relay.kt) -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <!-- «حالة الأندرويد»: Wi-Fi or data, and back on the internet (Status.kt, Remote.kt) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:allowBackup="false"

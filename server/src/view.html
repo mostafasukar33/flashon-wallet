@@ -52,6 +52,19 @@ body.chatting #vnote{display:none}
   var live='';   // is the Android's line open right now ('1' / '0'), from the server
   var bark='';   // are notifications coming from Bark, with the cashier sound ('1' / '0'), from the server
   function barkHeard(r){ var b=r.headers.get('X-Bark'); if (b!=null && b!==bark) { bark=b; if (window.App && App.redraw) App.redraw(); } }
+  /* the Android's state (battery, network, lines), locked by the Android with the same key (version 4), and when the server last heard it */
+  var STAT_AAD=new TextEncoder().encode('flashon-stat-v1'), dev=null, devRaw='', seen=0;
+  function devHeard(r){
+    var sv=+(r.headers.get('X-Seen')||0), raw=r.headers.get('X-Stat');
+    if (sv && sv!==seen) { seen=sv; if (window.App && App.redraw) App.redraw(); }
+    if (raw==null || raw===devRaw || !k64) return;
+    devRaw=raw;
+    if (!raw) { dev=null; return; }
+    var u; try{ u=unb64(raw); }catch(e){ return; }
+    if (u[0]!==4 || u.length<30) return;
+    key().then(function(k){ return crypto.subtle.decrypt({name:'AES-GCM', iv:u.slice(1,13), additionalData:STAT_AAD}, k, u.slice(13)); })
+      .then(function(b){ dev=JSON.parse(new TextDecoder().decode(b)); if (window.App && App.redraw) App.redraw(); }, function(){});
+  }
   function derive(pw){
     return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits'])
       .then(function(k){ return crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:unb64(salt), iterations:ROUNDS}, k, 256); })
@@ -98,7 +111,9 @@ body.chatting #vnote{display:none}
           var nat=res.headers.get('X-At')||'';
           if (res.headers.get('X-Live')!=null) live=res.headers.get('X-Live');
           if (res.headers.get('X-Bark')!=null) bark=res.headers.get('X-Bark');
+          var hdr=res;
           return res.arrayBuffer().then(function(buf){
+            setTimeout(function(){ devHeard(hdr); }, 0);
             remember(r.k, r.p);
             return open(buf).then(function(w){ at=nat; lset('wv_at',at); keep(buf); state=''; show(w); pushSetup(); });
           });
@@ -141,6 +156,7 @@ body.chatting #vnote{display:none}
     fetch('/api/s/'+id+(at&&last?'?since='+encodeURIComponent(at):''), {cache:'no-store', headers:{'X-Sub':proof}}).then(function(r){
       if (r.headers.get('X-Live')!=null) live=r.headers.get('X-Live');
       barkHeard(r);
+      if (r.status===200 || r.status===204) devHeard(r);
       if (r.status===204) { state=''; return null; }
       if (r.status===404) { state='gone'; ldel('wv_blob'); return null; }
       if (r.status===403) { forget(); last=''; stamp=0; pwScreen(); return null; }
@@ -281,6 +297,22 @@ body.chatting #vnote{display:none}
     getBody:function(x){ return bodies[x]||''; },
     viewing:function(){},   // every redraw says which conversation is open (an Android thing): nothing to do here, and no "Android only" toast
     live:function(){ return live; },
+    devState:function(){ return k64 ? {s:dev, seen:seen} : null; },
+    /* «إشعارات الآيفون»: what to pass on from the Android, changed here and run there (locked like a transfer) */
+    setRelay:function(j){
+      var o; try{ o=JSON.parse(j); }catch(e){ return; }
+      if (!k64) { toastMsg('افتح اللينك بالباسورد الأول'); return; }
+      lockCmd({k:'set', id:rid(), t:Date.now(), relay:o}).then(function(body){
+        return fetch('/api/s/'+id+'/cmd', {method:'POST', cache:'no-store', headers:{'X-Sub':proof,'Content-Type':'application/octet-stream'}, body:body});
+      }).then(function(r){
+        if (r.status===403) throw new Error('الباسورد اتغير، افتح اللينك تاني');
+        if (r.status===404) throw new Error('اللينك ده اتقفل من التطبيق');
+        if (r.status===429) throw new Error('غيّرت كتير، استنى شوية');
+        if (!r.ok) throw new Error('مقدرتش أبعته، جرب تاني');
+        return r.json();
+      }).then(function(res){ live=res.live?'1':'0'; soon(); },
+        function(e){ toastMsg((e && e.message && /[\u0600-\u06FF]/.test(e.message)) ? e.message : 'مفيش نت، جرب تاني'); });
+    },
     barkState:function(){ return k64 ? bark : ''; },
     barkSetup:function(){ barkSheet(); },
     /* an SMS from the iPhone, sent by the Android from its line: locked here like a transfer request */

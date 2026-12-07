@@ -64,6 +64,7 @@ class WatchService : Service() {
     private var handler: Handler? = null
     private var receiver: BroadcastReceiver? = null
     private var observer: ContentObserver? = null
+    private var statusStop: (() -> Unit)? = null
     private val scan = Runnable { try { SmsSource.catchUp(this, "box") } catch (_: Exception) { } }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -140,6 +141,8 @@ class WatchService : Service() {
             }
         }
         try { contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, o); observer = o } catch (_: Exception) { }
+        // 3) «حالة الأندرويد» and the alerts on the iPhone: battery, charger, each line's network, missed calls
+        statusStop = try { Status.watch(this, h) } catch (_: Exception) { null }
     }
 
     /** Swiped away from the recent apps: come back by itself a second later. */
@@ -156,8 +159,9 @@ class WatchService : Service() {
         running = false
         try { receiver?.let { unregisterReceiver(it) } } catch (_: Exception) { }
         try { observer?.let { contentResolver.unregisterContentObserver(it) } } catch (_: Exception) { }
+        try { statusStop?.invoke() } catch (_: Exception) { }
         thread?.quitSafely()
-        thread = null; handler = null; receiver = null; observer = null
+        thread = null; handler = null; receiver = null; observer = null; statusStop = null
         super.onDestroy()
     }
 }

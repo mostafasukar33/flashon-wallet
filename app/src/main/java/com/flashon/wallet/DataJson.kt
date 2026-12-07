@@ -39,6 +39,7 @@ object DataJson {
         o.put("update", Updater.cached(ctx))
         o.put("txNotify", store.txNotify)
         o.put("sync", Sync.state(store))
+        o.put("relay", try { Relay.json(ctx, store) } catch (_: Exception) { JSONObject() })   // «إشعارات الآيفون»
 
         // wallet setup: what the user chose per SIM line, and what the messages show
         val lines = store.lines()

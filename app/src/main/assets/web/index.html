@@ -103,6 +103,15 @@ h2{margin:0;font-size:16px;font-weight:700}
 .toast.show{opacity:1}
 body.chatting .toast{bottom:140px}
 .logo{width:96px;height:96px;border-radius:24px;align-self:center}
+.dev{gap:8px}
+.dev.bad{border-color:var(--bad-line);background:var(--bad-bg)}
+.dev .facts{display:flex;flex-wrap:wrap;gap:6px}
+.dev .facts>span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;line-height:1.5;white-space:nowrap}
+.dev .facts>span.warn{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad-ink);font-weight:600}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:12px;margin:0 5px;vertical-align:-1px;direction:ltr}
+.bars i{display:block;width:3px;background:#C9CCC5;border-radius:1px}
+.bars i.on{background:var(--ink)}
+.rlnote{line-height:1.7}
 html.view [data-act=settings],html.view [data-act=dl],html.view [data-act=rename],html.view [data-act=accname],html.view .fix{display:none!important}
 .icon-btn{position:relative}
 .badge{position:absolute;top:-6px;left:-6px;min-width:20px;height:20px;border-radius:10px;background:#C62828;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px;line-height:1}
@@ -191,6 +200,7 @@ if (!B) {
       {id:'1',w:'vf',type:'out',kind:'تحويل',amount:500,fee:2.5,balance:8713.70,phone:'011077762382',name:'011077762382',smsName:null,time:Date.parse('2026-10-25T17:12:00+03:00'),how:'words',body:'تم تحويل 500 جنيه لرقم 011077762382 مصاريف الخدمة 2.5 جنيه رصيد حسابك فى فودافون كاش الحالي 8713.70.'},
       {id:'2',w:'vf',type:'in',kind:'استلام',amount:7000,fee:0,balance:64432.20,phone:'01018064481',name:'Mahmoud A Hemdan',smsName:'Mahmoud A Hemdan',time:Date.parse('2026-10-18T20:53:00+03:00'),how:'words',body:'تم استلام مبلغ 7000 جنيه من رقم 01018064481 المسجل بإسم Mahmoud A Hemdan على رقم محفظتك 01005174644.\nرصيدك الحالي: 64432.20 جنيه'}
     ],
+    relay:{codes:true,people:true,svc:false,calls:true,bat:true,chg:true,sig:true,net:true,apps:['com.whatsapp'],callPerm:false,listen:true,seen:[{p:'com.whatsapp',n:'WhatsApp'},{p:'com.instapay',n:'InstaPay'}]},
     unknown:[{id:'9',w:'et',amount:150,fee:0,balance:null,phone:'01000000000',time:Date.parse('2026-10-27T13:40:00+03:00'),body:'رسالة تجربة شكلها مختلف بقيمة 150 جنيه'}]
   };
   B = {
@@ -239,6 +249,8 @@ if (!B) {
       {id:2,body:'تمام يا باشا وصلت',time:Date.now()-3600000,out:true,st:0},
       {id:3,body:'تمام شكراً 👍',time:Date.now()-60000,out:true,st:2,err:'r1/38'}],subs:[3,5]}))},150)},
     sendSms:function(a,t){setTimeout(function(){App.onSent(true)},300)},
+    setRelay:function(j){var c=JSON.parse(j);for(var k in c)mock.relay[k]=c[k];setTimeout(App.reload,50)},
+    askCallLog:function(){mock.relay.callPerm=true;setTimeout(App.reload,200)},
     exitApp:function(){}
   };
 }
@@ -299,7 +311,7 @@ function render(){
   if (!D.permission) { $app.innerHTML = onboarding(); return; }
   if ((S.screen==='sms'||S.screen==='chat') && !smsOn()) { S.screen='home'; S.stack=[]; }
   var h = S.screen==='limits'?limitsScreen(): S.screen==='person'?personScreen(): S.screen==='unknown'?unknownScreen(): S.screen==='settings'?settingsScreen():
-    S.screen==='sms'?smsScreen(): S.screen==='chat'?chatScreen(): home();
+    S.screen==='sms'?smsScreen(): S.screen==='chat'?chatScreen(): S.screen==='relay'?relayScreen(): home();
   $app.innerHTML = h;
   if (B.viewing) B.viewing(S.screen==='chat'?String(S.chatId||''):'');
   document.body.classList.toggle('chatting', S.screen==='chat');
@@ -375,6 +387,7 @@ function home(){
 
      '<button class="icon-btn" data-act="settings" aria-label="الإعدادات">'+ICON.gear+'</button></div></div>';
 
+  if (VIEW) h+=devCard();
   if (smsOn()) h+=smsHomeCard();
 
   // ---- what you can send right now, all wallets together ----
@@ -564,6 +577,10 @@ function settingsScreen(){
   }
   h+='</div>';
 
+  if (sy.on) h+='<div class="card col" style="gap:10px"><h2>إشعارات الآيفون</h2>'+
+    '<span class="small mute" style="line-height:1.7">غير رسايل المحافظ: الأكواد ورسايل الناس، والمكالمات الفايتة، وإشعارات تطبيقات تختارها (زي واتساب)، وتنبيه لو البطارية قلّت أو الشاحن اتشال أو خط من غير شبكة. تقدر تغيّرها من الآيفون كمان.</span>'+
+    '<button class="btn ghost" data-act="relay">اختار</button></div>';
+
   h+='<div class="card col" style="gap:6px"><h2>الإشعارات</h2>'+
     '<label class="switch"><span style="font-size:15px">إشعار مع كل عملية</span><input type="checkbox" id="s_txn"'+(D.txNotify?' checked':'')+'></label>'+
     '<span class="xs mute" style="line-height:1.6">أول ما فلوس تدخل أو تخرج يجيلك إشعار بالمبلغ والاسم والرصيد، بصوت الكاشير 💰. تنبيهات الحدود بتيجي دايماً.</span>'+
@@ -581,6 +598,90 @@ function settingsScreen(){
   h+='<div class="card col" style="gap:10px"><h2>التشغيل في الخلفية</h2>'+bgState()+'</div>';
   h+='<div class="card col" style="gap:10px"><h2>الرسايل</h2><span class="small mute" style="line-height:1.7">لو حاسس إن فيه عملية ناقصة، خلي التطبيق يقرا كل الرسايل من الأول.</span><button class="btn ghost" data-act="rescan">اقرا الرسايل من جديد</button></div>';
   h+='<div class="card col" style="gap:10px"><h2>التطبيق</h2><span class="small mute">النسخة '+esc(D.version)+'</span><button class="btn ghost" data-act="chkupd">شوف فيه تحديث</button></div>';
+  return h+'</div>';
+}
+
+/* ---------- «حالة الأندرويد» and «إشعارات الآيفون» ---------- */
+function agoT(t){ var ms=Date.now()-t; return ms<90000?'دلوقتي':'من '+dur(ms); }
+function bars(l){ var h='<span class="bars" aria-label="'+l+' من 4">'; for (var i=1;i<=4;i++) h+='<i class="'+(i<=l?'on':'')+'" style="height:'+(3+i*2.25)+'px"></i>'; return h+'</span>'; }
+function devCard(){
+  if (!B.devState) return '';
+  var d=B.devState(); if (!d) return '';
+  var s=d.s, seen=+d.seen||0, quiet=seen?Date.now()-seen:0, live=B.live && B.live()==='1';
+  var gone=seen>0 && quiet>15*60000;
+  var h='<div class="card col dev'+(gone?' bad':'')+'"><div class="row"><b style="font-size:15px">📱 الأندرويد</b><span class="xs'+(gone?'':' mute')+'">'+
+    (live||(seen&&quiet<6*60000)?'متصل':seen?'آخر مرة '+agoT(seen):'')+'</span></div>';
+  if (gone) h+='<span class="small" style="line-height:1.6;color:var(--bad-ink)"><b>مش على النت من '+dur(quiet)+'.</b> ممكن النت فصل أو البطارية خلصت أو الموبايل وقّف «محافظي». التحويل والرسايل من هنا هيستنوا لحد ما يرجع.</span>';
+  if (s) {
+    var f=[];
+    if (s.bat>=0) f.push('<span'+(s.bat<=20&&!s.chg?' class="warn"':'')+'>'+(s.bat<=20?'🪫 ':'🔋 ')+s.bat+'%'+(s.chg?' ⚡ على الشاحن':s.full?'':' · مش على الشاحن')+'</span>');
+    if (s.air) f.push('<span class="warn">✈️ وضع الطيران</span>');
+    f.push(s.net==='wifi'?'<span>🛜 واي فاي</span>':s.net==='data'?'<span>📡 داتا الموبايل</span>':s.net==='none'?'<span class="warn">مفيش نت</span>':s.net?'<span>🌐 على النت</span>':'');
+    (s.sims||[]).forEach(function(m){
+      var bad=m.st===1||m.st===2||m.st===3;   // 0 = on, 1 = none, 2 = emergency calls only, 3 = off, -1 = can't tell
+      f.push('<span'+(bad?' class="warn"':'')+'>خط '+m.slot+(m.name?' · '+esc(m.name):'')+
+        (m.st===0?(m.lvl>=0?bars(m.lvl):''):m.st===2?' · طوارئ بس':bad?' · مفيش شبكة':'')+'</span>');
+    });
+    if (s.perm===false) f.push('<span class="xs mute">الخطوط: محتاج إذن المكالمات على الأندرويد</span>');
+    h+='<div class="facts">'+f.join('')+'</div>';
+    if (s.t && Date.now()-s.t>6*60000 && !gone) h+='<span class="xs mute">الحالة دي '+agoT(s.t)+'</span>';
+  } else h+='<span class="xs mute" style="line-height:1.6">البطارية والشبكة هيظهروا هنا أول ما الأندرويد ياخد آخر تحديث لـ«محافظي».</span>';
+  h+='<button class="pill" data-act="relay" style="align-self:flex-start">🔔 إشعارات الآيفون</button>';
+  return h+'</div>';
+}
+/* the choices: from the data, with what was just changed on the iPhone until the Android says it took it */
+function RL(){
+  var r=(D && D.relay) || {}, p=S.rlPend, o={};
+  for (var k in r) o[k]=r[k];
+  if (p && Date.now()-p.at<10*60000) {
+    var same=true;
+    for (var k2 in p.v) { if (JSON.stringify(r[k2])!==JSON.stringify(p.v[k2])) same=false; o[k2]=p.v[k2]; }
+    if (same) S.rlPend=null;
+  }
+  return o;
+}
+function relaySet(ch){
+  var p=S.rlPend && Date.now()-S.rlPend.at<10*60000 ? S.rlPend.v : {};
+  for (var k in ch) p[k]=ch[k];
+  S.rlPend={v:p, at:Date.now()};
+  if (B.setRelay) B.setRelay(JSON.stringify(ch));
+}
+function relayScreen(){
+  var r=RL(), apps=r.apps||[];
+  var h='<div class="wrap"><button class="back" data-act="back">→ رجوع</button><h1>إشعارات الآيفون</h1>'+
+    '<span class="small mute rlnote">'+(VIEW?'اللي بيوصل الأندرويد يجيلك هنا، وانت تختار إيه. التغيير بيروح للأندرويد ويشتغل أول ما يوصله.':'اللي بيوصل الموبايل ده يجيلك على الآيفون، وانت تختار إيه. تقدر تغيّرها من الآيفون كمان.')+
+    ' رسايل المحافظ ليها إشعارها دايماً.</span>';
+  if (D && !D.relay) return h+'<div class="alert mid"><b>محتاج تحديث «محافظي» على الأندرويد</b><span class="rlnote">الاختيارات دي هتظهر أول ما الأندرويد ياخد آخر تحديث.</span></div></div>';
+  function sw(k, label, note){ return '<label class="switch"><span style="font-size:15px;line-height:1.5">'+label+(note?'<br><span class="xs mute">'+note+'</span>':'')+'</span><input type="checkbox" data-rl="'+k+'"'+(r[k]?' checked':'')+'></label>'; }
+  h+='<div class="card col" style="gap:2px"><h2>رسايل خطوط الأندرويد</h2>'+
+    sw('codes','🔑 الأكواد','الكود مكتوب كبير في أول الإشعار، وفي Bark دوس على الإشعار مطوّل واختار «Copy»')+
+    sw('people','💬 رسايل الناس')+
+    sw('svc','📢 الخدمات والعروض','باقات وعروض وإعلانات، كتير فمقفولة في الأول')+'</div>';
+  h+='<div class="card col" style="gap:2px"><h2>المكالمات</h2>'+sw('calls','📞 المكالمات الفايتة','في Bark دوس على الإشعار وتتصل بيه من الآيفون');
+  if (!r.callPerm) {
+    if (!VIEW) h+='<button class="btn ghost" data-act="calllog" style="margin-top:6px">اسمح بسجل المكالمات</button><span class="xs mute rlnote">اختار «سماح» (Allow). من غيره المكالمة بتيجي من إشعار تطبيق الاتصال بس لو «الوصول للإشعارات» شغال.</span>';
+    else h+='<span class="xs rlnote" style="color:var(--out)">'+(r.listen?'دلوقتي بتيجي من إشعار تطبيق الاتصال. علشان تبقى مظبوطة أكتر':'علشان توصلك')+': على الأندرويد افتح «محافظي» ← الإعدادات ← إشعارات الآيفون ← «اسمح بسجل المكالمات» مرة واحدة.</span>';
+  }
+  h+='</div>';
+  h+='<div class="card col" style="gap:2px"><h2>تطبيقات تانية</h2>';
+  if (!r.listen) {
+    h+='<span class="small mute rlnote">علشان إشعارات تطبيق زي واتساب توصلك، «محافظي» محتاج «الوصول للإشعارات» على الأندرويد.</span>'+
+      (VIEW?'<span class="xs mute rlnote">على الأندرويد: «محافظي» ← الإعدادات ← إشعارات الآيفون ← «شغّل الوصول للإشعارات».</span>':'<button class="btn ghost" data-act="noteacc" style="margin-top:6px">شغّل الوصول للإشعارات</button>');
+  } else {
+    var seen=r.seen||[], shown={};
+    if (!seen.length && !apps.length) h+='<span class="small mute rlnote">لسه مفيش تطبيق بعت إشعار من ساعة التحديث. أول ما تطبيق زي واتساب يبعت إشعار على الأندرويد هيظهر هنا وتختاره.</span>';
+    else h+='<span class="xs mute rlnote">التطبيقات اللي بعتت إشعارات على الأندرويد قريب. اختار اللي عايز إشعاراتها تيجي هنا.</span>';
+    seen.concat(apps.filter(function(p){ return !seen.some(function(x){ return x.p===p; }); }).map(function(p){ return {p:p, n:p}; })).forEach(function(a){
+      if (shown[a.p]) return; shown[a.p]=1;
+      h+='<label class="switch"><span style="font-size:15px">'+esc(a.n)+'</span><input type="checkbox" data-rlapp="'+esc(a.p)+'"'+(apps.indexOf(a.p)>=0?' checked':'')+'></label>';
+    });
+  }
+  h+='</div>';
+  h+='<div class="card col" style="gap:2px"><h2>حالة الأندرويد</h2>'+
+    sw('bat','🪫 البطارية قليلة','تحت 20% وتحت 10% وهو مش على الشاحن')+
+    sw('chg','🔌 الشاحن اتشال','ولما يرجع على الشاحن')+
+    sw('sig','📵 خط من غير شبكة','5 دقايق من غير شبكة، ولما ترجع')+
+    sw('net','⚠️ الأندرويد اختفى من النت','السيرفر بيبعتها لو مسمعش منه ربع ساعة، ولما يرجع بيقولك')+'</div>';
   return h+'</div>';
 }
 
@@ -1419,6 +1520,8 @@ document.addEventListener('click', function(e){
       break;
     case 'notif': if (B.openNotif) B.openNotif(); break;
     case 'settings': go('settings'); break;
+    case 'relay': closeSheet(); go('relay'); break;
+    case 'calllog': if (B.askCallLog) B.askCallLog(); break;
     case 'back': back(); break;
     case 'totop': window.scrollTo({top:0,behavior:'smooth'}); break;
     case 'wallet': S.filter = S.filter===el.dataset.w?'all':el.dataset.w; render(); break;
@@ -1480,6 +1583,17 @@ function watchCards(){
     obs.observe(w);
   }
 }
+document.addEventListener('change', function(e){
+  var rk=e.target.getAttribute && e.target.getAttribute('data-rl'), ra=e.target.getAttribute && e.target.getAttribute('data-rlapp');
+  if (rk || ra) {
+    var ch={};
+    if (rk) ch[rk]=e.target.checked;
+    else { var cur=(RL().apps||[]).filter(function(p){ return p!==ra; }); if (e.target.checked) cur.push(ra); ch.apps=cur; }
+    relaySet(ch);
+    if (VIEW) toast(B.live && B.live()==='1' ? 'اتبعت للأندرويد ✓' : 'اتبعت، والأندرويد هياخده أول ما يتصل (دقايق)');
+    return;
+  }
+});
 document.addEventListener('change', function(e){ if(e.target.id==='month'){ S.month=e.target.value; render(); } if(e.target.id==='rc_hide'){ RC.hide=e.target.checked; RC.url=null; receiptSheet(RC.id); return; } if(e.target.id==='s_xq'){ if (B.setQuiet) B.setQuiet(e.target.checked); toast(e.target.checked?'التحويل والأندرويد مقفول اشتغل':'اتقفل، والتحويل هيستنى الأندرويد يتفتح'); } if(e.target.id==='s_xrm'){ if (B.setXferRemote) B.setXferRemote(e.target.checked); toast(e.target.checked?'التحويل من الآيفون اشتغل':'التحويل من الآيفون اتقفل'); } if(e.target.id==='s_txn'){ B.setTxNotify(e.target.checked); toast(e.target.checked?'هيجيلك إشعار مع كل عملية':'الإشعارات دي اتقفلت'); } });
 var qT;
 var XDEL={t:null, i:null, at:0};

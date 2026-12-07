@@ -57,7 +57,12 @@ object Notifier {
     }
 
     /** A notification for this phone and the other one. [cash] = money in or out (the cashier sound). */
-    class Msg(val title: String, val text: String, val tag: String, val cash: Boolean = false)
+    /**
+     * One notification (on this phone, or sent to the iPhone). For Bark on the iPhone also: its group, how loud it
+     * is (timeSensitive goes through «التركيز», active is a plain one), a code to copy, a link to open (tel: for a call).
+     */
+    class Msg(val title: String, val text: String, val tag: String, val cash: Boolean = false,
+              val group: String? = null, val level: String? = null, val copy: String? = null, val url: String? = null)
 
     /** Is this SMS money in or out (or a wallet message with an amount the app couldn't place), for the cashier sound. */
     fun isMoney(store: Store, raw: com.flashon.wallet.core.RawSms): Boolean = try {

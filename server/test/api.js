@@ -32,6 +32,7 @@ const sample = (balance) => ({ t: Date.now() - 120000, data: {
     [13, 'CIB', '', 'Your OTP is 482913', Date.now() - 180000, 0, 3, 1, 'o'],
     [11, 'VF-Cash', '', 'رسالة أقدم على خط 1', Date.now() - 3600000, 0, 3, 1, 'w']]},
   phoneLines: [{key: 's3', n: '1', wallets: ['vf'], own: ['01000000000']}, {key: 's5', n: '2', wallets: ['vf'], own: ['01000000001']}],
+  relay: {codes: true, people: true, svc: false, calls: true, bat: true, chg: true, sig: true, net: true, apps: [], callPerm: true, listen: true, seen: [{p: 'com.whatsapp', n: 'WhatsApp'}]},
   xfer: {ready: true, remote: true, busy: false, smsApp: true, accounts: [{w: 'vfs3', label: 'فودافون كاش – خط 1', n: '1', own: '01000000000', can: balance, bal: balance}, {w: 'vfs5', label: 'فودافون كاش – خط 2', n: '2', own: '01000000001', can: 900, bal: 900}], list: []}
 }});
 
@@ -71,13 +72,14 @@ function wsOpen(port, path, tok) {
   const vk = crypto.generateKeyPairSync('ec', {namedCurve: 'prime256v1'}).privateKey.export({format: 'jwk'});
   const VPUB = b64(Buffer.concat([Buffer.from([4]), Buffer.from(vk.x, 'base64url'), Buffer.from(vk.y, 'base64url')]));
   // خدمة push تجريبية (مكان سيرفرات أبل)
-  const got = []; let status = 201, bstatus = 200;   // bstatus: Bark's server (/bark/…)
-  const ps = http.createServer((q, r) => { const b = []; q.on('data', d => b.push(d)); q.on('end', () => { got.push({path: q.url, h: q.headers, body: Buffer.concat(b)}); r.writeHead(q.url.startsWith('/bark') ? bstatus : status); r.end(); }); });
+  const got = []; let status = 201, bstatus = 200, bdelay = 0;   // bstatus / bdelay: Bark's server (/bark/…), and how slow it answers
+  const ps = http.createServer((q, r) => { const b = []; q.on('data', d => b.push(d)); q.on('end', () => { got.push({path: q.url, h: q.headers, body: Buffer.concat(b)});
+    const bk = q.url.startsWith('/bark'); setTimeout(() => { try { r.writeHead(bk ? bstatus : status); r.end(); } catch (e) {} }, bk ? bdelay : 0); }); });
   await new Promise(r => ps.listen(0, '127.0.0.1', r));
   const PS = `http://127.0.0.1:${ps.address().port}`;
 
   const w = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', '/tmp/wallet-test-' + Date.now(),
-    '--var', 'VAPID_PUBLIC:' + VPUB, '--var', 'VAPID_PRIVATE:' + vk.d, '--var', 'PUSH_TEST:1', '--var', 'BARK_URL:' + PS + '/bark'], {cwd: path.join(__dirname, '..'), stdio: 'pipe', detached: true});
+    '--var', 'VAPID_PUBLIC:' + VPUB, '--var', 'VAPID_PRIVATE:' + vk.d, '--var', 'PUSH_TEST:1', '--var', 'OFF_MS:2500', '--var', 'BARK_URL:' + PS + '/bark'], {cwd: path.join(__dirname, '..'), stdio: 'pipe', detached: true});
   let log = ''; w.stdout.on('data', d => log += d); w.stderr.on('data', d => log += d);
   try {
     for (let i = 0; i < 90 && !log.includes('Ready on'); i++) await new Promise(r => setTimeout(r, 500));
@@ -211,6 +213,49 @@ function wsOpen(port, path, tok) {
     eq('قفله', (await fetch(S + '/bark', {method: 'DELETE', headers: viewer()})).status, 200);
     eq('… ورجع الإشعار العادي', [await xb(), (await (await push2([bseal({title: 'x'})])).json()).sent], ['0', 1]);
 
+    console.log('Bark بطيء');
+    eq('Bark اشتغل تاني', (await (await barkOn(DEV)).json()).ok, true);
+    bdelay = 6000; n0 = got.length;
+    const t5 = Date.now(), r5 = await (await push2([bseal({title: 'x', body: 'y'})])).json(), ms5 = Date.now() - t5;
+    eq('Bark مردّش في 3 ثواني: الإشعار العادي راح', [r5.bark, r5.sent], [false, 1]);
+    eq('… ومستناش Bark أكتر من 3 ثواني ونص', ms5 < 4500, true);
+    bdelay = 0;
+    await fetch(S + '/bark', {method: 'DELETE', headers: viewer()});
+
+    console.log('حالة الأندرويد');
+    // نفس Sync.kt: الحالة مقفولة نسخة 4 ومربوطة بالاستخدام ده، وإشعار «الأندرويد مش على النت» مقفول جاهز
+    const SAAD = Buffer.from('flashon-stat-v1');
+    const sealStat = o => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', L.key, iv); c.setAAD(SAAD); return Buffer.concat([Buffer.from([4]), iv, c.update(JSON.stringify(o)), c.final(), c.getAuthTag()]); };
+    const openStat = b => { const d = crypto.createDecipheriv('aes-256-gcm', L.key, b.subarray(1, 13)); d.setAAD(SAAD); d.setAuthTag(b.subarray(b.length - 16)); return JSON.parse(Buffer.concat([d.update(b.subarray(13, b.length - 16)), d.final()])); };
+    const offMsg = [{title: '⚠️ الأندرويد مش على النت', body: 'آخر مرة 7:43 · البطارية 45%', tag: 'al-net'}];
+    const stat = (o, withOff = true, h = phone()) => fetch(S + '/stat', {method: 'POST', headers: {...h, 'content-type': 'application/json'},
+      body: JSON.stringify({s: b64(sealStat(o)), ...(withOff ? {w: b64(seal(L.key, 2, Buffer.from(JSON.stringify(offMsg)))), b: [bseal({title: 'x'})]} : {})})});
+    eq('الحالة من غير مفتاح الموبايل مرفوضة', (await fetch(S + '/stat', {method: 'POST', body: '{}'})).status, 401);
+    eq('… ومن موبايل تاني', (await stat({bat: 1}, true, phone(b64(crypto.randomBytes(24))))).status, 403);
+    eq('حالة بشكل غلط مرفوضة', (await fetch(S + '/stat', {method: 'POST', headers: {...phone(), 'content-type': 'application/json'}, body: '{"s":"not base64!"}'})).status, 400);
+    const st1 = await (await stat({t: Date.now(), bat: 45, chg: 'ac', net: 'wifi', sims: [{slot: 1, name: 'Vodafone', st: 0, lvl: 3}]})).json();
+    eq('الموبايل بيبعت حالته', [st1.ok, st1.back, st1.cmds], [true, 0, 0]);
+    const gs = await fetch(S, {headers: viewer()});
+    eq('الآيفون بيفتح الحالة بالمفتاح', openStat(Buffer.from(gs.headers.get('x-stat'), 'base64url')).bat, 45);
+    eq('… والسيرفر مش شايف غير بايتات مقفولة', gs.headers.get('x-stat').includes('wifi'), false);
+    eq('… وآخر مرة سمع منه دلوقتي', Math.abs(Date.now() - +gs.headers.get('x-seen')) < 5000, true);
+    eq('… حتى في رد «مفيش جديد»', (await fetch(S + '?since=' + encodeURIComponent(gs.headers.get('x-at')), {headers: viewer()})).headers.get('x-stat'), gs.headers.get('x-stat'));
+    // الأندرويد سكت (هنا 2.5 ثانية بدل ربع ساعة): السيرفر بيبعت الإشعار اللي اتقفل جاهز
+    n0 = got.length;
+    await new Promise(r => setTimeout(r, 5000));
+    const offs = got.slice(n0).filter(x => x.path === '/push/one');
+    eq('الأندرويد سكت: إشعار «مش على النت» راح الآيفون مرة واحدة', offs.length, 1);
+    eq('… والآيفون بيفتحه', offs[0] && JSON.parse(unseal(L.key, ece.decrypt(offs[0].body, {version: 'aes128gcm', privateKey: ua, authSecret: b64(auth)})))[0].title, offMsg[0].title);
+    const st2 = await (await stat({t: Date.now(), bat: 44})).json();
+    eq('الأندرويد رجع: السيرفر بيقوله إن الآيفون اتبلغ', st2.back > 0, true);
+    eq('… مرة واحدة بس', (await (await stat({t: Date.now(), bat: 44})).json()).back, 0);
+    await fetch(S + '/cmd', {method: 'POST', headers: {...viewer(), 'content-type': 'application/octet-stream'}, body: sealCmd(L.key, {k: 'set', id: 'set1', t: Date.now()})});
+    eq('طلب من الآيفون مستني: الموبايل بيعرف من الحالة', (await (await stat({t: Date.now(), bat: 44}, false)).json()).cmds, 1);
+    await fetch(S + '/cmd?upto=999', {method: 'DELETE', headers: phone()});
+    n0 = got.length;
+    await new Promise(r => setTimeout(r, 4000));
+    eq('من غير إشعار جاهز (التنبيه مقفول): مفيش إشعار لما يسكت', got.slice(n0).filter(x => x.path === '/push/one').length, 0);
+
     console.log('الصفحة');
     const page = await (await fetch(U + '/')).text();
     eq('الصفحة فيها وضع الاطلاع', page.includes('window.WalletView'), true);
@@ -320,6 +365,36 @@ function wsOpen(port, path, tok) {
     await pg.evaluate(() => App.reload());
     await pg.waitForFunction(() => document.body.innerText.includes('اتحوّل'), null, {timeout: 8000}).catch(() => {});
     eq('الآيفون بيعرض إن التحويل تم', (await pg.innerText('body')).includes('اتحوّل'), true);
+    // «📱 الأندرويد» على الآيفون: الحالة اللي الأندرويد قفلها، مفتوحة هنا بالمفتاح
+    await stat({t: Date.now(), bat: 15, chg: '', net: 'data', sims: [{slot: 1, name: 'Vodafone', st: 0, lvl: 3}, {slot: 2, name: 'Etisalat', st: 1, lvl: -1}]}, false);
+    await pg.evaluate(() => App.reload());
+    await pg.waitForFunction(() => /15%/.test((document.querySelector('.dev') || {}).textContent || ''), null, {timeout: 8000}).catch(() => {});
+    const dv = await pg.innerText('.dev').catch(() => '');
+    eq('كارت الأندرويد على الآيفون: البطارية والشاحن', /15%[\s\S]*مش على الشاحن/.test(dv), true);
+    eq('… والنت والخطوط (خط من غير شبكة باين)', dv.includes('داتا الموبايل') && dv.includes('خط 1 · Vodafone') && dv.includes('خط 2 · Etisalat · مفيش شبكة'), true);
+    eq('… والبطارية القليلة والخط الواقع باللون الأحمر', await pg.locator('.dev .facts .warn').count(), 2);
+    eq('… ومتصل دلوقتي', dv.includes('متصل'), true);
+    await pg.locator('.dev').screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-dev.png'}).catch(() => {});
+    // «إشعارات الآيفون»: التغيير بيتقفل ويروح للأندرويد، والسيرفر مش شايف إيه اللي اتغير
+    await pg.click('.dev [data-act=relay]'); await pg.waitForTimeout(300);
+    const rs = await pg.innerText('body');
+    eq('شاشة إشعارات الآيفون بتفتح', rs.includes('إشعارات الآيفون') && rs.includes('الأكواد') && rs.includes('WhatsApp'), true);
+    eq('… وفيها كل الاختيارات', await pg.locator('[data-rl]').count() + '/' + await pg.locator('[data-rlapp]').count(), '8/1');
+    await fetch(C + '?upto=999', {method: 'DELETE', headers: phone()});
+    await pg.click('label:has([data-rlapp="com.whatsapp"])'); await pg.waitForTimeout(800);
+    let rl = await (await fetch(C, {headers: phone()})).json();
+    let rc1 = rl.cmds.length && openCmd(L.key, Buffer.from(rl.cmds[rl.cmds.length - 1].b, 'base64url'));
+    eq('اختيار واتساب راح للأندرويد مقفول', rc1 && rc1.k + '/' + JSON.stringify(rc1.relay), 'set/{"apps":["com.whatsapp"]}');
+    eq('… والسيرفر مش شايفه', JSON.stringify(rl).includes('whatsapp'), false);
+    await pg.click('label:has([data-rl=svc])'); await pg.waitForTimeout(800);
+    rl = await (await fetch(C, {headers: phone()})).json();
+    rc1 = rl.cmds.length && openCmd(L.key, Buffer.from(rl.cmds[rl.cmds.length - 1].b, 'base64url'));
+    eq('تشغيل «الخدمات والعروض» راح للأندرويد', rc1 && JSON.stringify(rc1.relay), '{"svc":true}');
+    await pg.evaluate(() => App.reload()); await pg.waitForTimeout(600);
+    eq('الاختيار فاضل متعلّم لحد ما الأندرويد ياخده', await pg.isChecked('[data-rl=svc]') && await pg.isChecked('[data-rlapp="com.whatsapp"]'), true);
+    await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-relay.png'});
+    await fetch(C + '?upto=999', {method: 'DELETE', headers: phone()});
+    await pg.click('[data-act=back]'); await pg.waitForTimeout(300);
     // الإيصال: من رسالة فودافون نفسها، والرصيد مستخبي
     eq('بيقول إن رسالة فودافون أكدته', (await pg.innerText('body')).includes('اتأكد برسالة فودافون'), true);
     await pg.click('#list ~ * [data-act=receipt], [data-act=receipt]'); await pg.waitForTimeout(500);
