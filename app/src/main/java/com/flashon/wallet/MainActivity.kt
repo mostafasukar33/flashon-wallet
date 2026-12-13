@@ -60,7 +60,7 @@ class MainActivity : Activity() {
         if (i == null) return null
         if (i.action == SmsApp.ACTION_CHAT) {
             val t = i.getLongExtra("thread", -1)
-            return JSONObject().put("id", if (t > 0) t.toString() else "").put("addr", i.getStringExtra("addr") ?: "").put("body", "")
+            return JSONObject().put("id", if (t > 0) t.toString() else "").put("addr", i.getStringExtra("addr") ?: "").put("body", "").put("sub", i.getIntExtra("sub", -1))
         }
         if (i.action != Intent.ACTION_SENDTO && i.action != Intent.ACTION_SEND && i.action != Intent.ACTION_VIEW) return null
         val d = i.data ?: return null
@@ -695,10 +695,10 @@ class MainActivity : Activity() {
 
         /** One conversation (marked read), arrives through App.onChat. */
         @JavascriptInterface
-        fun loadChat(id: String, addr: String) {
+        fun loadChat(id: String, addr: String, line: Int) {
             viewingThread = id
             Thread {
-                val j = try { SmsApp.chat(this@MainActivity, store, id.toLongOrNull() ?: -1L, addr) } catch (_: Exception) { null } ?: return@Thread
+                val j = try { SmsApp.chat(this@MainActivity, store, id.toLongOrNull() ?: -1L, addr, line) } catch (_: Exception) { null } ?: return@Thread
                 if (viewingThread == id || viewingThread.isEmpty()) viewingThread = j.optString("id")
                 js("window.App&&App.onChat(" + JSONObject.quote(j.toString()) + ")")
             }.start()

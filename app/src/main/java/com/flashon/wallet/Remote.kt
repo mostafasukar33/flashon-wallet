@@ -110,7 +110,7 @@ object Remote {
     }
 
     /**
-     * Conversations opened on the iPhone ({list: [{th: thread, a: address, upto: its newest message there}]}): read here
+     * Conversations opened on the iPhone ({list: [{th: thread, a: address, upto: its newest message there, s: its SIM line or -1}]}): read here
      * too, only up to what the iPhone showed (a message that came after stays unread), and their notifications go.
      */
     private fun read(app: Context, store: Store, c: JSONObject, age: Long) {
@@ -122,7 +122,7 @@ object Remote {
             val th = o.optString("th").toLongOrNull() ?: continue
             val upto = o.optLong("upto")
             if (upto <= 0) continue
-            SmsApp.markRead(app, th, o.optString("a").take(40), upto)
+            SmsApp.markRead(app, th, o.optString("a").take(40), upto, o.optInt("s", -1))
             n++
         }
         if (n == 0) return

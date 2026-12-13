@@ -145,7 +145,7 @@ object SmsApp {
         val id = noteId(thread, m.sender)
         val name = Names(ctx, store).of(m.sender) ?: m.sender
         val open = PendingIntent.getActivity(ctx, id,
-            Intent(ctx, MainActivity::class.java).setAction(ACTION_CHAT).putExtra("thread", thread).putExtra("addr", m.sender)
+            Intent(ctx, MainActivity::class.java).setAction(ACTION_CHAT).putExtra("thread", thread).putExtra("addr", m.sender).putExtra("sub", m.sub)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         fun act(action: String) = Intent(ctx, SmsReplyReceiver::class.java).setAction(action)
@@ -182,13 +182,54 @@ object SmsApp {
     fun canReply(addr: String) = addr.count { it.isDigit() } >= 3 && addr.none { it.isLetter() }
 
     /** Marks a conversation read (and its notification goes). With [upto], only the messages up to that time (what the iPhone showed). */
-    fun markRead(ctx: Context, thread: Long, addr: String, upto: Long = 0L) {
+    fun markRead(ctx: Context, thread: Long, addr: String, upto: Long = 0L, line: Int = -1) {
         if (thread > 0 && isDefault(ctx)) try {
-            ctx.contentResolver.update(Telephony.Sms.CONTENT_URI, ContentValues().apply { put(Telephony.Sms.READ, 1); put(Telephony.Sms.SEEN, 1) },
+            val only = lineOnly(ctx, line)
+            if (only != null) {
+                // one SIM line's messages only: the other line's stay unread under its own tab
+                val ids = threadLines(ctx, thread, only.second).filter { it.line == line && !it.read && (upto <= 0 || it.date <= upto) }.map { it.id }
+                readIds(ctx, ids)
+            } else ctx.contentResolver.update(Telephony.Sms.CONTENT_URI, ContentValues().apply { put(Telephony.Sms.READ, 1); put(Telephony.Sms.SEEN, 1) },
                 Telephony.Sms.THREAD_ID + "=? AND " + Telephony.Sms.READ + "=0" + (if (upto > 0) " AND " + Telephony.Sms.DATE + "<=?" else ""),
                 if (upto > 0) arrayOf(thread.toString(), upto.toString()) else arrayOf(thread.toString()))
         } catch (_: Exception) { }
         cancelNote(ctx, thread, addr)
+    }
+
+    /** [line] and the phone's lines when the screen asked for one line and there are two; else null (the whole conversation). */
+    private fun lineOnly(ctx: Context, line: Int): Pair<Int, List<Int>>? {
+        if (line < 0) return null
+        val ls = subs(ctx)
+        return if (ls.size > 1 && line in ls) Pair(line, ls) else null
+    }
+
+    private class LineRow(val id: Long, val line: Int, val date: Long, val read: Boolean)
+
+    /** Each message of one conversation with its SIM line, the same way [threads] puts it under a tab. */
+    private fun threadLines(ctx: Context, thread: Long, ls: List<Int>): List<LineRow> {
+        val raw = ArrayList<LongArray>()   // id, sub, date, read
+        try {
+            ctx.contentResolver.query(Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms._ID, Telephony.Sms.SUBSCRIPTION_ID, Telephony.Sms.DATE, Telephony.Sms.READ),
+                Telephony.Sms.THREAD_ID + "=?", arrayOf(thread.toString()), Telephony.Sms.DATE + " DESC")?.use { c ->
+                while (c.moveToNext()) raw += longArrayOf(c.getLong(0), if (c.isNull(1)) -1L else c.getLong(1), c.getLong(2), c.getLong(3))
+            }
+        } catch (_: Exception) { }
+        val subsOf = raw.map { it[1].toInt() }
+        val ln = lineOf(subsOf, ls)
+        return raw.mapIndexed { i, r -> LineRow(r[0], ln[i], r[2], r[3] != 0L) }
+    }
+
+    /** Lines for one conversation's messages (newest first): own SIM if it's one of [ls], else the conversation's newest line, else line 1. */
+    private fun lineOf(subs: List<Int>, ls: List<Int>): List<Int> {
+        val conv = subs.firstOrNull { it in ls } ?: (ls.firstOrNull() ?: -1)
+        return subs.map { if (it in ls) it else conv }
+    }
+
+    private fun readIds(ctx: Context, ids: List<Long>) {
+        for (part in ids.chunked(200)) if (part.isNotEmpty()) try {
+            ctx.contentResolver.update(Telephony.Sms.CONTENT_URI, ContentValues().apply { put(Telephony.Sms.READ, 1); put(Telephony.Sms.SEEN, 1) },
+                Telephony.Sms._ID + " IN (" + part.joinToString(",") + ")", null)
+        } catch (_: Exception) { }
     }
 
     fun cancelNote(ctx: Context, thread: Long, sender: String) {
@@ -439,23 +480,31 @@ object SmsApp {
         return out
     }
 
-    /** One conversation, oldest first; marks it read. [threadId] <= 0: the conversation with [addr] (a new one if none). Blocking. */
-    fun chat(ctx: Context, store: Store, threadId: Long, addr: String): JSONObject {
+    /**
+     * One conversation, oldest first; marks it read. [threadId] <= 0: the conversation with [addr] (a new one if none).
+     * [line] >= 0 with two lines: only that SIM line's messages (each line's tab has its own conversation). Blocking.
+     */
+    fun chat(ctx: Context, store: Store, threadId: Long, addr: String, line: Int = -1): JSONObject {
         var t = threadId
         if (t <= 0 && addr.isNotBlank()) t = try { Telephony.Threads.getOrCreateThreadId(ctx, addr) } catch (_: Exception) { -1L }
         var a = addr
         var sub = -1
         val rows = ArrayList<JSONObject>()
         val fails = failOf(ctx)
+        val only = lineOnly(ctx, line)
+        val keep: Set<Long>? = if (only != null && t > 0) threadLines(ctx, t, only.second).filter { it.line == line }.map { it.id }.toHashSet() else null
+        val unreadIds = ArrayList<Long>()
         if (t > 0) try {
             ctx.contentResolver.query(Telephony.Sms.CONTENT_URI,
-                arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.SUBSCRIPTION_ID),
+                arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.SUBSCRIPTION_ID, Telephony.Sms.READ),
                 Telephony.Sms.THREAD_ID + "=?", arrayOf(t.toString()), Telephony.Sms.DATE + " DESC")?.use { c ->
                 while (c.moveToNext() && rows.size < 400) {
                     val type = c.getInt(4)
                     if (type == Telephony.Sms.MESSAGE_TYPE_DRAFT) continue
                     if (a.isBlank()) a = c.getString(1) ?: ""
+                    if (keep != null && c.getLong(0) !in keep) continue
                     if (sub < 0 && !c.isNull(5)) sub = c.getInt(5)
+                    if (c.getInt(6) == 0) unreadIds += c.getLong(0)
                     rows += JSONObject().put("id", c.getLong(0)).put("body", c.getString(2) ?: "").put("time", c.getLong(3))
                         .put("out", type != Telephony.Sms.MESSAGE_TYPE_INBOX)
                         .put("err", if (type == Telephony.Sms.MESSAGE_TYPE_FAILED) fails.optString(c.getLong(0).toString()) else "")
@@ -470,14 +519,16 @@ object SmsApp {
         val msgs = JSONArray()
         for (i in rows.indices.reversed()) msgs.put(rows[i])
         if (t > 0 && isDefault(ctx)) {
-            try {
+            if (keep != null) readIds(ctx, unreadIds)   // the other line's messages stay unread under their tab
+            else try {
                 ctx.contentResolver.update(Telephony.Sms.CONTENT_URI, ContentValues().apply { put(Telephony.Sms.READ, 1); put(Telephony.Sms.SEEN, 1) },
                     Telephony.Sms.THREAD_ID + "=? AND " + Telephony.Sms.READ + "=0", arrayOf(t.toString()))
             } catch (_: Exception) { }
             cancelNote(ctx, t, a)
         }
+        if (only != null) sub = line
         return JSONObject().put("id", if (t > 0) t.toString() else "").put("addr", a)
-            .put("name", Names(ctx, store).of(a) ?: JSONObject.NULL).put("sub", if (valid(sub)) sub else pickSub(ctx, -1)).put("subs", JSONArray(subs(ctx))).put("msgs", msgs).put("unread", unread(ctx))
+            .put("name", Names(ctx, store).of(a) ?: JSONObject.NULL).put("sub", if (valid(sub)) sub else pickSub(ctx, -1)).put("line", if (only != null) line else -1).put("subs", JSONArray(subs(ctx))).put("msgs", msgs).put("unread", unread(ctx))
     }
 
     /** Names for numbers: the phone's contacts if allowed, else the names the user gave in محافظي. */
