@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -29,9 +30,11 @@ class MainActivity : Activity() {
 
     companion object {
         private var current: WeakReference<MainActivity>? = null
-        fun refreshIfOpen() { current?.get()?.reloadUi() }
-        /** An SMS came or went out while محافظي is the SMS app: the messages screens reload. */
-        fun smsChanged() { current?.get()?.js("window.App&&App.onSmsChanged&&App.onSmsChanged()") }
+        /** Something changed: redrawn if the app is on the screen; if it isn't, [onResume] draws it all anyway. */
+        fun refreshIfOpen() { if (resumed) current?.get()?.reloadUi() }
+        /** An SMS came or went out while محافظي is the SMS app: the messages screens reload (when they're next seen). */
+        fun smsChanged() { current?.get()?.let { if (resumed) it.js(SMS_CHANGED) else it.smsWaiting = true } }
+        private const val SMS_CHANGED = "window.App&&App.onSmsChanged&&App.onSmsChanged()"
         /** The conversation on the screen right now (no notification for it). */
         @Volatile private var viewingThread = ""
         @Volatile private var resumed = false
@@ -50,6 +53,8 @@ class MainActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private var downloadId = -1L
     private var ready = false
+    /** Messages changed while the app wasn't on the screen. */
+    @Volatile private var smsWaiting = false
     /** A conversation to open once the screens are loaded (from a notification, or another app's "send SMS"). */
     private var pendingChat: JSONObject? = null
 
@@ -111,6 +116,12 @@ class MainActivity : Activity() {
                 ready = true
                 pendingChat?.let { pendingChat = null; openChat(it) }
             }
+
+            /** Android closed the page's own process (short of memory): a fresh page, instead of the whole app closing. */
+            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                main.post { if (!isFinishing) recreate() }
+                return true
+            }
         }
         web.addJavascriptInterface(Bridge(), "Android")
         setContentView(web)
@@ -153,10 +164,12 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
-        // pick up anything missed while the app was closed, then redraw
         WatchService.start(this)
         NoteListener.rebind(this)
         askNotifications()
+        // the screen first, from what's saved; then anything missed while the app was closed (it can wait for the internet)
+        reloadUi()
+        if (smsWaiting) { smsWaiting = false; js(SMS_CHANGED) }
         Thread {
             try { SmsSource.catchUp(this, "open") } catch (_: Exception) { }   // what came while closed; the other phone hears about it too
             reloadUi()
@@ -191,7 +204,7 @@ class MainActivity : Activity() {
                     store.saveScreen(json)
                     val q = JSONObject.quote(json)
                     main.post { if (::web.isInitialized) web.evaluateJavascript("window.App&&App.setData($q)", null) }
-                    if (Sync.isOn(store)) Thread { try { Sync.pushIfOn(this, store, json) } catch (_: Exception) { } }.start()
+                    Sync.soon(this)
                 }
             } finally {
                 building.set(false)
@@ -314,11 +327,14 @@ class MainActivity : Activity() {
         fun setType(id: String, type: String, learn: Boolean) {
             val t = TxType.fromKey(type) ?: return
             store.setOverride(id, t)
-            if (learn) {
-                store.ledger().all.firstOrNull { it.sms.id == id }?.let { store.setRule(it.signature, t) }
-            }
-            Notifier.check(this@MainActivity, store)
-            reloadUi()
+            // not here: this holds the page until it returns
+            Thread {
+                try {
+                    if (learn) store.ledger().all.firstOrNull { it.sms.id == id }?.let { store.setRule(it.signature, t) }
+                    Notifier.check(this@MainActivity, store)
+                } catch (_: Exception) { }
+                reloadUi()
+            }.start()
         }
 
         @JavascriptInterface
@@ -349,8 +365,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun setAccountLimits(key: String, json: String) {
             try { store.setAccountLimits(key, if (json.isBlank() || json == "null") null else JSONObject(json)) } catch (_: Exception) { }
-            Notifier.check(this@MainActivity, store)
-            reloadUi()
+            Thread { try { Notifier.check(this@MainActivity, store) } catch (_: Exception) { }; reloadUi() }.start()
         }
 
         @JavascriptInterface
@@ -577,12 +592,19 @@ class MainActivity : Activity() {
         fun openAccessibility() {
             main.post {
                 val tries = ArrayList<Intent>()
+                val name = Xfer.accComponent(this@MainActivity).flattenToString()
                 if (Build.VERSION.SDK_INT >= 31) tries += Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
-                    .putExtra(Intent.EXTRA_COMPONENT_NAME, Xfer.accComponent(this@MainActivity).flattenToString())
-                tries += Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    .putExtra(Intent.EXTRA_COMPONENT_NAME, name)
+                // the list of accessibility services, scrolled to ours where the phone's settings know how
+                tries += Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).putExtra(":settings:fragment_args_key", name)
+                    .putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", name) })
                 for (i in tries) try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return@post } catch (_: Exception) { }
             }
         }
+
+        /** «مش عايزه» on the "switched off" strip: the user doesn't want «التحويل التلقائي», so no more alerts about it. */
+        @JavascriptInterface
+        fun accDismiss() { AccWatch.dismiss(store); reloadUi() }
 
         /** The phone's screen lock settings (to set it to "swipe" with no password, so transfers run while it's locked). */
         @JavascriptInterface

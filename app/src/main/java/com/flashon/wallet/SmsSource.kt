@@ -65,49 +65,56 @@ object SmsSource {
     }
 
     private val DELIVER_LOCK = Any()
+    private val TELL_LOCK = Any()
     private const val LATE_MAX = 6 * 60 * 60 * 1000L
 
     /**
      * New wallet messages, however they were caught (the SMS broadcast, the inbox watcher in
      * [WatchService], or opening the app): the other phone first, then this phone's notification,
      * then the screens. A message that was already handled adds nothing and sends nothing. Blocking.
+     *
+     * Only saving them is under the first lock. Telling the iPhone waits for the internet, and that used to be under
+     * the same lock: on a slow network, opening the app waited behind it and the screen looked stuck.
      */
     fun deliver(ctx: Context, list: List<RawSms>, via: String = "", smscLagMs: Long = -1) {
         if (list.isEmpty()) return
-        // the screen is off: without this the phone sleeps right after the SMS and the send waits until it's picked up
-        val wl = awake(ctx, "deliver", 90_000L)
-        try { deliverLocked(ctx, list, via, smscLagMs) } finally { try { if (wl.isHeld) wl.release() } catch (_: Exception) { } }
+        val store = Store(ctx)
+        val now = System.currentTimeMillis()
+        val fresh = synchronized(DELIVER_LOCK) {
+            val before = store.allSms().map { it.id }.toHashSet()
+            if (store.addSms(list) == 0) return
+            // a message older than a few hours (first read of the inbox, "read again") is not news
+            list.filter { it.id !in before && now - it.time < LATE_MAX }.distinctBy { it.id }
+        }
+        MainActivity.refreshIfOpen()   // it's saved: on this phone's screen now, whatever the internet is doing
+        if (fresh.isNotEmpty()) {
+            // the screen is off: without this the phone sleeps right after the SMS and the send waits until it's picked up
+            val wl = awake(ctx, "deliver", 90_000L)
+            try { synchronized(TELL_LOCK) { tell(ctx, store, fresh, via, smscLagMs, now) } } finally { try { if (wl.isHeld) wl.release() } catch (_: Exception) { } }
+            MainActivity.refreshIfOpen()   // a transfer it proved
+        }
+        Sync.soon(ctx)
     }
 
     fun awake(ctx: Context, tag: String, ms: Long): android.os.PowerManager.WakeLock =
         (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
             .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "flashon:$tag").apply { setReferenceCounted(false); acquire(ms) }
 
-    private fun deliverLocked(ctx: Context, list: List<RawSms>, via: String, smscLagMs: Long) = synchronized(DELIVER_LOCK) {
-        val store = Store(ctx)
-        val before = store.allSms().map { it.id }.toHashSet()
-        if (store.addSms(list) == 0) return
-        val now = System.currentTimeMillis()
-        // a message older than a few hours (first read of the inbox, "read again") is not news
-        val fresh = list.filter { it.id !in before && now - it.time < LATE_MAX }.distinctBy { it.id }
-        if (fresh.isNotEmpty()) {
-            // how it was caught and how late (seconds), sent along so the server log shows where a delay comes from
-            Sync.via = via; Sync.lag = ((now - fresh.minOf { it.time }) / 1000).coerceAtLeast(0)
-            Freeze.caught(store, Sync.lag * 1000)
-            // the real delay, from the time the network sent it (a caught broadcast is stamped "now", so lag says 0 there)
-            Sync.smsc = if (smscLagMs >= 0) smscLagMs / 1000 else -1
-            Sync.diag = try { Sync.diagOf(ctx) } catch (_: Exception) { "" }
-            // the proof of a transfer asked from the iPhone first: its SMS is that transfer's one notification there
-            val proof = try { Xfer.matchSms(ctx, store, fresh) } catch (_: Exception) { emptySet() }
-            // the other phone first: read the new SMS alone and send, before the full ledger is built
-            val sent = if (Sync.isOn(store)) Notifier.quick(store, fresh).filter { it.tag !in proof }.also { Sync.notify(ctx, store, it) } else emptyList()
-            val msgs = Notifier.announce(ctx, store, fresh.map { it.id })
-            val tags = sent.map { it.tag }.toHashSet() + proof
-            Sync.notify(ctx, store, msgs.filter { it.tag !in tags })
-            Notifier.check(ctx, store)
-        }
-        MainActivity.refreshIfOpen()
-        Sync.pushIfOn(ctx, store)
+    private fun tell(ctx: Context, store: Store, fresh: List<RawSms>, via: String, smscLagMs: Long, now: Long) {
+        // how it was caught and how late (seconds), sent along so the server log shows where a delay comes from
+        Sync.via = via; Sync.lag = ((now - fresh.minOf { it.time }) / 1000).coerceAtLeast(0)
+        Freeze.caught(store, Sync.lag * 1000)
+        // the real delay, from the time the network sent it (a caught broadcast is stamped "now", so lag says 0 there)
+        Sync.smsc = if (smscLagMs >= 0) smscLagMs / 1000 else -1
+        Sync.diag = try { Sync.diagOf(ctx) } catch (_: Exception) { "" }
+        // the proof of a transfer asked from the iPhone first: its SMS is that transfer's one notification there
+        val proof = try { Xfer.matchSms(ctx, store, fresh) } catch (_: Exception) { emptySet() }
+        // the other phone first: read the new SMS alone and send, before the full ledger is built
+        val sent = if (Sync.isOn(store)) Notifier.quick(store, fresh).filter { it.tag !in proof }.also { Sync.notify(ctx, store, it) } else emptyList()
+        val msgs = Notifier.announce(ctx, store, fresh.map { it.id })
+        val tags = sent.map { it.tag }.toHashSet() + proof
+        Sync.notify(ctx, store, msgs.filter { it.tag !in tags })
+        Notifier.check(ctx, store)
     }
 
     /** The last days of the inbox, through [deliver]: catches what the SMS broadcast missed. Blocking. */

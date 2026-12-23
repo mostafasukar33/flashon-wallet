@@ -24,6 +24,8 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.SystemClock
 import android.provider.Telephony
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Keeps the app awake so a wallet SMS reaches the other phone the moment it lands, even when the
@@ -65,7 +67,14 @@ class WatchService : Service() {
     private var receiver: BroadcastReceiver? = null
     private var observer: ContentObserver? = null
     private var statusStop: (() -> Unit)? = null
-    private val scan = Runnable { try { SmsSource.catchUp(this, "box") } catch (_: Exception) { } }
+    /** On its own thread: a send that waits for the internet must not hold the SMS receiver, which lives on [handler]. */
+    private val reader = Executors.newSingleThreadExecutor()
+    private val reading = AtomicBoolean(false)
+    private val scan = Runnable {
+        if (reading.compareAndSet(false, true)) try {
+            reader.execute { reading.set(false); try { SmsSource.catchUp(this, "box") } catch (_: Exception) { } }
+        } catch (_: Exception) { reading.set(false) }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -75,7 +84,12 @@ class WatchService : Service() {
             else startForeground(NOTE_ID, note())
         } catch (_: Exception) { stopSelf(); return START_NOT_STICKY }
         running = true
-        if (bornAt == 0L) bornAt = System.currentTimeMillis()
+        if (bornAt == 0L) {
+            bornAt = System.currentTimeMillis()
+            AccWatch.check(this)   // the app was closed by force: Android switches «التحويل التلقائي» off with it
+            val app = applicationContext
+            Thread { try { Xfer.recover(app) } catch (_: Exception) { } }.start()   // …and a transfer may have been on its way
+        }
         try { Freeze.beat(this) } catch (_: Exception) { }   // a long silence before this start = the phone held the app
         if (thread == null) watch()
         TickReceiver.next(this)
@@ -161,6 +175,7 @@ class WatchService : Service() {
         try { observer?.let { contentResolver.unregisterContentObserver(it) } } catch (_: Exception) { }
         try { statusStop?.invoke() } catch (_: Exception) { }
         thread?.quitSafely()
+        reader.shutdown()
         thread = null; handler = null; receiver = null; observer = null; statusStop = null
         super.onDestroy()
     }

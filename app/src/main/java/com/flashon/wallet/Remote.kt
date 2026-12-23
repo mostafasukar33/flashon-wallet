@@ -69,7 +69,7 @@ object Remote {
             Xfer.record(store, cid, base.put("st", "fail").put("msg", why))
             try { Sync.notify(app, store, listOf(Notifier.Msg("✗ التحويل ماتمش", why, "x$cid"))) } catch (_: Exception) { }
             MainActivity.refreshIfOpen()
-            try { Sync.pushIfOn(app, store) } catch (_: Exception) { }
+            Sync.soon(app)
             return
         }
         Xfer.start(app, to, a, c.optString("pin"), w, "iphone", cid)
@@ -94,7 +94,7 @@ object Remote {
         val sub = c.optInt("sub", -1)
         SmsApp.send(app, to, body, if (SmsApp.valid(sub)) sub else -1)
         MainActivity.smsChanged()
-        try { Sync.pushIfOn(app, store) } catch (_: Exception) { }
+        Sync.soon(app)
     }
 
     /**
@@ -106,7 +106,7 @@ object Remote {
         val r = c.optJSONObject("relay") ?: return
         Relay.setPrefs(app, store, r)
         MainActivity.refreshIfOpen()
-        try { Sync.pushIfOn(app, store) } catch (_: Exception) { }
+        Sync.soon(app)
     }
 
     /**
@@ -127,7 +127,7 @@ object Remote {
         }
         if (n == 0) return
         MainActivity.smsChanged()
-        try { Sync.pushIfOn(app, store) } catch (_: Exception) { }
+        Sync.soon(app)
     }
 
     /** Each request runs once, even if the server sends it again. */

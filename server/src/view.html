@@ -8,7 +8,9 @@
 #vnote .p .go{background:#1E5AA8;color:#fff;white-space:nowrap}
 #vnote .p .x{background:transparent;color:#555A60;padding:0 6px}
 body{padding-bottom:24px}
-body.chatting #vnote{display:none}
+body.chatting #vnote,body.typing #vnote{display:none}
+/* above the page's own bar at the bottom (index.html .nav) */
+body.tabs #vnote{bottom:calc(60px + env(safe-area-inset-bottom));padding-bottom:10px}
 </style>
 <script>
 /* Read-only window on the Android app. The link carries <id>.<salt> after #; the password turns it into the key
@@ -360,7 +362,7 @@ body.chatting #vnote{display:none}
 
   function start(){
     if (!id || !salt) {
-      document.getElementById('app').innerHTML='<div class="wrap" style="padding-top:22vh;gap:14px;text-align:center;align-items:center"><h1>محافظي</h1><span class="mute" style="line-height:1.8;font-size:16px">افتح اللينك اللي في التطبيق على الأندرويد:<br>الإعدادات ← شوفه من موبايل تاني</span></div>';
+      document.getElementById('app').innerHTML='<div class="wrap" style="padding-top:22vh;gap:14px;text-align:center;align-items:center"><h1>محافظي</h1><span class="mute" style="line-height:1.8;font-size:16px">افتح اللينك اللي في التطبيق على الأندرويد:<br>الإعدادات ← الآيفون ← شوفه من موبايل تاني</span></div>';
       return;
     }
     if (!(window.crypto&&crypto.subtle&&window.DecompressionStream)) { state='old'; note(); return; }

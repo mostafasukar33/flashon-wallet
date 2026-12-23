@@ -16,12 +16,14 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.provider.ContactsContract
 import android.provider.Telephony
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -104,6 +106,7 @@ object SmsApp {
             if (thread > 0) put(Telephony.Sms.THREAD_ID, thread)
         }
         ctx.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, v)
+        newSub(m.sub)
         return thread
     }
 
@@ -280,15 +283,30 @@ object SmsApp {
         return true
     }
 
-    /** The SIMs messages came on lately and still in the phone, line 1 first (no phone permission needed). */
+    @Volatile private var subsSeen: Set<Int> = emptySet()
+    @Volatile private var subsAt = 0L
+    private const val SUBS_FOR = 10 * 60_000L
+
+    /** A message on a SIM that isn't known yet: the lines are read again. */
+    private fun newSub(sub: Int) { if (sub >= 0 && sub !in subsSeen) subsAt = 0L }
+
+    /**
+     * The SIMs messages came on lately and still in the phone, line 1 first (no phone permission needed). Every screen
+     * and every upload asks for them, so the 3000 messages behind the answer are read once in ten minutes, not each time.
+     */
     fun subs(ctx: Context): List<Int> {
-        val seen = LinkedHashSet<Int>()
-        try {
-            ctx.contentResolver.query(Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.SUBSCRIPTION_ID), null, null, Telephony.Sms.DATE + " DESC")?.use { c ->
-                var n = 0
-                while (c.moveToNext() && n++ < 3000) if (!c.isNull(0)) seen += c.getInt(0)
-            }
-        } catch (_: Exception) { }
+        var seen = subsSeen
+        val now = SystemClock.elapsedRealtime()
+        if (seen.isEmpty() || subsAt == 0L || now - subsAt > SUBS_FOR) {
+            val got = LinkedHashSet<Int>()
+            try {
+                ctx.contentResolver.query(Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.SUBSCRIPTION_ID), null, null, Telephony.Sms.DATE + " DESC")?.use { c ->
+                    var n = 0
+                    while (c.moveToNext() && n++ < 3000) if (!c.isNull(0)) got += c.getInt(0)
+                }
+            } catch (_: Exception) { }
+            seen = got; subsSeen = got; subsAt = now
+        }
         val ok = seen.filter { valid(it) }
         return if (Build.VERSION.SDK_INT >= 29) ok.sortedBy { try { SubscriptionManager.getSlotIndex(it) } catch (_: Exception) { 9 } } else ok.sorted()
     }
@@ -324,6 +342,7 @@ object SmsApp {
         val addrs = to.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() }
         if (addrs.isEmpty() || body.isEmpty()) return false
         val sub = pickSub(app, subHint)
+        newSub(sub)
         var ok = true
         for (addr in addrs) {
             var rowId = -1L
@@ -404,6 +423,19 @@ object SmsApp {
      * The kind of a conversation, for the filters: w = wallet (Vodafone / Etisalat Cash), p = a person
      * (a phone number), o = codes (OTP), s = services and offers (a sender name).
      */
+    private fun kindOf(key: String, addr: String, msgs: List<Row>): String {
+        val last = msgs.firstOrNull()?.date ?: 0L
+        kindMem[key]?.let { if (it.date == last && it.count == msgs.size) return it.kind }
+        val k = kindOf(addr, msgs)
+        if (kindMem.size > 1500) kindMem.clear()
+        kindMem[key] = Kind(last, msgs.size, k)
+        return k
+    }
+
+    /** The last answer for each conversation (its newest message and how many it had then). */
+    private class Kind(val date: Long, val count: Int, val kind: String)
+    private val kindMem = ConcurrentHashMap<String, Kind>()
+
     private fun kindOf(addr: String, msgs: List<Row>): String {
         if (msgs.any { SmsSource.isWallet(it.addr, it.body) }) return "w"
         if (canReply(addr)) return "p"
@@ -426,14 +458,14 @@ object SmsApp {
         val perLine = LinkedHashMap<Int, Int>().apply { for (x in ls) put(x, 0) }
         var unread = 0
         val out = JSONArray()
-        for ((_, g) in groups) {
+        for ((k, g) in groups) {
             val top = g.first()
             val line = lineOf(top)
             val un = g.count { !it.out && !it.read }
             unread += un; if (un > 0) perLine[line] = (perLine[line] ?: 0) + un
             out.put(JSONObject().put("id", top.thread.toString()).put("addr", top.addr).put("name", names.of(top.addr) ?: JSONObject.NULL)
                 .put("snippet", top.body.replace('\n', ' ').take(140)).put("time", top.date).put("out", top.out)
-                .put("unread", un).put("sub", line).put("kind", kindOf(top.addr, g)))
+                .put("unread", un).put("sub", line).put("kind", kindOf("t$k", top.addr, g)))
         }
         val lj = JSONArray(); for ((sub, n) in perLine) lj.put(JSONObject().put("sub", sub).put("unread", n))
         return JSONObject().put("threads", out).put("unread", unread).put("lines", lj)
@@ -450,7 +482,7 @@ object SmsApp {
         val all = rows(ctx, max)
         val lineOf = lines(all, ls)
         val kinds = HashMap<String, String>()
-        all.groupBy { it.thread.toString() + "/" + lineOf(it) }.forEach { (k, g) -> kinds[k] = kindOf(g.first().addr, g) }
+        all.groupBy { it.thread.toString() + "/" + lineOf(it) }.forEach { (k, g) -> kinds[k] = kindOf("x$k", g.first().addr, g) }
         val msgs = JSONArray()
         val perLine = LinkedHashMap<Int, Int>().apply { for (x in ls) put(x, 0) }
         for (r in all) {
@@ -557,12 +589,23 @@ object SmsApp {
 
         private fun contact(a: String): String? {
             if (!contacts || a.count { it.isDigit() } < 5) return null
-            return try {
+            val now = SystemClock.elapsedRealtime()
+            BOOK[a]?.let { if (now - it.second < BOOK_FOR) return it.first.ifEmpty { null } }
+            val name = try {
                 ctx.contentResolver.query(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(a)),
                     arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { c ->
                     if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null
                 }
-            } catch (_: Exception) { null }
+            } catch (_: Exception) { return null }
+            if (BOOK.size > 2000) BOOK.clear()
+            BOOK[a] = Pair(name ?: "", now)
+            return name
+        }
+
+        private companion object {
+            /** Number → its name in the contacts ("" = none) and when it was looked up: one question per number, not per redraw. */
+            val BOOK = ConcurrentHashMap<String, Pair<String, Long>>()
+            const val BOOK_FOR = 10 * 60_000L
         }
     }
 }
@@ -588,8 +631,9 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         Thread {
             try {
                 val store = Store(app)
-                // saved first, so nothing is lost whatever happens next
+                // saved first, so nothing is lost whatever happens next, and on the screen before anything waits for the internet
                 val threads = all.map { m -> try { SmsApp.saveIncoming(app, m) } catch (_: Exception) { -1L } }
+                MainActivity.smsChanged()
                 val isWallet = all.map { SmsSource.isWallet(it.sender, it.body) }
                 // every SMS gets the messages notification (opens the conversation), the wallet ones too:
                 // money in or out with the cashier sound, the rest with the phone's notification sound
@@ -601,9 +645,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 if (wallet.isNotEmpty()) try { SmsSource.deliver(app, wallet.map { it.raw() }, "dlv", SmsReceiver.lagOf(wallet)) } catch (_: Exception) { }
                 // «إشعارات الآيفون»: the other ones (a code, a person…), right after the wallet ones
                 try { Relay.inbox(app) } catch (_: Exception) { }
-                MainActivity.smsChanged()
                 // the iPhone's messages tabs too (locked with the link's password like the rest)
-                if (Sync.isOn(store)) try { Sync.pushIfOn(app, store) } catch (_: Exception) { }
+                Sync.soon(app)
             } catch (_: Exception) {
             } finally {
                 done.countDown()
@@ -629,7 +672,11 @@ class SmsReplyReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         val thread = intent.getLongExtra("thread", -1)
         val addr = intent.getStringExtra("addr") ?: return
-        if (intent.action == READ) { SmsApp.markRead(app, thread, addr); MainActivity.smsChanged(); return }
+        if (intent.action == READ) {
+            val pending = goAsync()
+            Thread { try { SmsApp.markRead(app, thread, addr); MainActivity.smsChanged() } catch (_: Exception) { } finally { pending.finish() } }.start()
+            return
+        }
         val text = android.app.RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY)?.toString()?.trim()
         if (text.isNullOrEmpty()) return
         val pending = goAsync()

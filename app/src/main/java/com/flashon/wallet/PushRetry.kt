@@ -7,7 +7,7 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 
-/** Wakes the app when the internet is back, to send iPhone notifications that couldn't go out. */
+/** Wakes the app when the internet is back, to send the iPhone notifications and the account that couldn't go out. */
 class PushRetry : JobService() {
     companion object {
         private const val JOB = 41
@@ -24,9 +24,9 @@ class PushRetry : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread {
             val store = Store(this)
-            val done = try { Sync.flushPending(store) } catch (_: Exception) { false }
-            if (done) try { Sync.pushIfOn(this, store) } catch (_: Exception) { }
-            jobFinished(params, !done)
+            val told = try { Sync.flushPending(store) } catch (_: Exception) { false }
+            val sent = told && try { Sync.pushIfOn(this, store) } catch (_: Exception) { false }
+            jobFinished(params, !sent)
         }.start()
         return true
     }

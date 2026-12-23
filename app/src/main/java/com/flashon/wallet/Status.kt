@@ -27,6 +27,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * «حالة الأندرويد» on the iPhone, for someone who leaves the Android at home: the battery and the charger, each
@@ -244,16 +245,30 @@ object Status {
         if (r.optInt("cmds") > 0) try { Remote.fetch(ctx) } catch (_: Exception) { }
     }
 
-    /** Something changed (or the few-minutes beat): the alerts, then the state. Not on the caller's thread. */
+    private val queued = AtomicBoolean(false)
+    @Volatile private var forced = false
+
+    /**
+     * Something changed (or the few-minutes beat): the alerts, then the state. Not on the caller's thread. On a weak
+     * network a line's state changes several times a second: the changes that come together are one look, not one each.
+     */
     fun soon(ctx: Context, force: Boolean = false) {
         val app = ctx.applicationContext
         if (!enabled(Store(app))) return
-        SmsSource.awake(app, "status", 25_000L)
-        io.execute {
-            try { check(app) } catch (_: Exception) { }
-            try { send(app, force) } catch (_: Exception) { }
-            try { Relay.calls(app) } catch (_: Exception) { }   // a missed call the call-log watcher didn't catch (the app was frozen)
-        }
+        if (force) forced = true
+        if (!queued.compareAndSet(false, true)) return
+        SmsSource.awake(app, "status", 30_000L)
+        later.postDelayed({
+            io.execute {
+                queued.set(false)
+                val f = forced; forced = false
+                try { check(app) } catch (_: Exception) { }
+                try { send(app, f) } catch (_: Exception) { }
+                try { Relay.calls(app) } catch (_: Exception) { }   // a missed call the call-log watcher didn't catch (the app was frozen)
+                try { AccWatch.look(app) } catch (_: Exception) { }   // «التحويل التلقائي» switched off by the phone
+                try { Sync.retry(app) } catch (_: Exception) { }   // an account that didn't go up
+            }
+        }, if (force) 300L else 2_500L)
     }
 
     // ---------- listening (while the watcher service lives) ----------

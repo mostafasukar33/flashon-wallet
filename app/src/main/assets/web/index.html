@@ -112,7 +112,7 @@ body.chatting .toast{bottom:140px}
 .bars i{display:block;width:3px;background:#C9CCC5;border-radius:1px}
 .bars i.on{background:var(--ink)}
 .rlnote{line-height:1.7}
-html.view [data-act=settings],html.view [data-act=dl],html.view [data-act=rename],html.view [data-act=accname],html.view .fix{display:none!important}
+html.view [data-act=acclim],html.view [data-act=dl],html.view [data-act=rename],html.view [data-act=accname],html.view .fix{display:none!important}
 .icon-btn{position:relative}
 .badge{position:absolute;top:-6px;left:-6px;min-width:20px;height:20px;border-radius:10px;background:#C62828;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px;line-height:1}
 .th{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px;width:100%;text-align:right}
@@ -168,12 +168,58 @@ details.old summary{font-weight:700;font-size:15px;min-height:32px;cursor:pointe
 .ltab b{font-size:17px}
 .ltab.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset;background:#EEF4FC}
 .ltab .cnt{position:absolute;top:10px;left:10px;background:var(--blue);color:#fff;border-radius:10px;min-width:22px;height:22px;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 6px}
+/* the app's places, always at the bottom: home, operations, messages, and the settings (on the iPhone: the Android) */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:7;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);display:none}
+body.tabs .nav{display:block}
+body.typing .nav{display:none}
+body.tabs #app>.wrap{padding-bottom:92px}
+body.tabs .toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+.nav .in4{max-width:560px;margin:0 auto;display:flex}
+.nav button{position:relative;flex:1;min-width:0;min-height:60px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;font-size:12px;font-weight:600;color:var(--mute);touch-action:manipulation}
+.nav button.on{color:var(--blue)}
+.nav .badge{top:4px;left:50%;margin-left:5px}
+.nav .pt{position:absolute;top:7px;left:50%;margin-left:9px;width:11px;height:11px;border-radius:50%;background:#C62828;border:2px solid #fff}
+.lnk{border:0;background:transparent;color:var(--blue);font-weight:600;font-size:14px;min-height:40px;padding:0 4px}
+.hbtn{margin-top:10px;border:0;border-radius:12px;min-height:50px;background:#fff;color:var(--blue);font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
+.wcard{position:relative}
+.wcard .bar{display:block;height:6px;margin:4px 0 2px}
+.wcard .best{position:absolute;top:-10px;left:10px;background:var(--ink);color:#fff;border-radius:999px;font-size:11px;font-weight:600;padding:2px 9px}
+/* the Android in one small button next to the title (the iPhone): connected, battery, internet, each line's network */
+.devline{display:flex;align-items:center;gap:7px;border:1px solid var(--line2);background:#fff;border-radius:999px;min-height:40px;padding:4px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.devline .led{width:8px;height:8px;border-radius:50%;background:#1F9D5C;flex:none}
+.devline .led.off{background:#8A8F95}
+.devline .w{color:var(--bad-ink)}
+.devline .bars{margin:0;height:11px}
+.menu{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.menu button{border:0;border-top:1px solid var(--line);background:transparent;display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:64px;text-align:right;width:100%}
+.menu button:first-child{border-top:0}
+.menu .ic{width:38px;height:38px;border-radius:11px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:19px;flex:none}
+.menu .mid,.chk .mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.6}
+.menu .mid b{font-size:16px;font-weight:600}
+.menu .end{color:var(--mute);font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;flex:none}
+.chk{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.chk:first-of-type{border-top:0}
+.chk .m{width:24px;height:24px;border-radius:50%;background:var(--in-bg);color:var(--in);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:none}
+.chk.no .m{background:var(--bad-bg);color:var(--bad-ink)}
+.chk.na .m{background:#ECEDE9;color:var(--mute)}
+.chk .mid b{font-size:15px;font-weight:600}
+.alert .row .btn{flex:1}
+.alert .xbtn{border:0;background:transparent;width:44px;height:44px;font-size:17px;color:inherit;flex:none}
+details.old summary{line-height:1.6;padding:4px 0;min-height:0}
+#wallets>.wcard:only-child{grid-column:1/-1}
+details.old.good{border-color:#B9DCC8;background:#E6F3EC}
+details.old.good summary{color:#0B4F2F}
+details.old.good .chk{border-color:#CFE6D9}
+.devline.bad{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad-ink)}
+.devline .bars i.on{background:currentColor}
+.steps{margin:0;padding-inline-start:22px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.75}
 .linkbox{direction:ltr;text-align:left;font-size:13px;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--ink2)}
 </style>
 </head>
 <body>
 <div id="app"><div class="wrap" style="padding-top:30vh;align-items:center;gap:14px"><svg width="72" height="72" viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="24" fill="#1E5AA8"/><rect x="31" y="27" width="40" height="14" rx="5" fill="#BFD3EE"/><rect x="24" y="35" width="60" height="42" rx="9" fill="#fff"/><rect x="62" y="49" width="24" height="15" rx="5" fill="#1E5AA8"/><circle cx="70" cy="56.5" r="3" fill="#fff"/></svg><span class="mute">لحظة…</span></div></div>
 <div id="topbar" class="topbar" aria-hidden="true"></div>
+<nav id="nav" class="nav" aria-label="أماكن التطبيق"></nav>
 <div id="sheetBg"></div>
 <div id="sheet"></div>
 <div id="toast" class="toast"></div>
@@ -187,7 +233,7 @@ var VIEW = !!(B && B.viewOnly);
 if (VIEW) document.documentElement.classList.add('view');
 if (!B) {
   var mock = {
-    version:'1.0 (تجربة)', versionCode:1, permission:true, batteryOk:true, notifOk:true, watch:true, notes:{line:false,watch:3,tx:0,limits:4},hold:{n:3,at:Date.now()-120000,gap:33928000,best:0,proven:1200000,held:true,missAt:Date.now()-120000,missLag:511000,tr:true}, smsApp:{on:false,can:true,at:0,unread:0,lines:[]}, listen:{on:false,live:false,at:0}, xfer:{perm:false,phone:false,acc:false,ready:false,remote:false,code:'*9*7*{n}*{a}#',def:'*9*7*{n}*{a}#',busy:false,lk:'off',sec:true,line:'off',accounts:[{w:'vfs3',label:'فودافون كاش – خط 1',n:'1',own:'01005174644',can:8713.7,bal:8713.7},{w:'vfs5',label:'فودافون كاش – خط 2',n:'2',own:'01064063446',can:1250,bal:1250}],list:[{id:'a1',to:'01011112222',a:500,from:'iphone',w:'vfs3',st:'ok',msg:'تم تحويل 500 جنيه لرقم 01011112222 بنجاح. رصيدك الحالي 8213.70',at:Date.now()-3600000,up:Date.now()-3500000}]}, txNotify:true, lines:{}, phoneLines:[{key:'s3',n:'1',wallets:['vf'],own:['01005174644']},{key:'s5',n:'2',wallets:['vf'],own:['01064063446']}], noLine:false,
+    version:'1.0 (تجربة)', versionCode:1, permission:true, batteryOk:true, notifOk:true, watch:true, notes:{line:false,watch:3,tx:0,limits:4},hold:{n:3,at:Date.now()-120000,gap:33928000,best:0,proven:1200000,held:true,missAt:Date.now()-120000,missLag:511000,tr:true}, smsApp:{on:false,can:true,at:0,unread:0,lines:[]}, listen:{on:false,live:false,at:0}, xfer:{perm:false,phone:false,acc:false,ready:false,need:'perm',lost:false,remote:false,code:'*9*7*{n}*{a}#',def:'*9*7*{n}*{a}#',busy:false,lk:'off',sec:true,line:'off',accounts:[{w:'vfs3',label:'فودافون كاش – خط 1',n:'1',own:'01005174644',can:8713.7,bal:8713.7},{w:'vfs5',label:'فودافون كاش – خط 2',n:'2',own:'01064063446',can:1250,bal:1250}],list:[{id:'a1',to:'01011112222',a:500,from:'iphone',w:'vfs3',st:'ok',msg:'تم تحويل 500 جنيه لرقم 01011112222 بنجاح. رصيدك الحالي 8213.70',at:Date.now()-3600000,up:Date.now()-3500000}]}, txNotify:true, lines:{}, phoneLines:[{key:'s3',n:'1',wallets:['vf'],own:['01005174644']},{key:'s5',n:'2',wallets:['vf'],own:['01064063446']}], noLine:false,
     settings:{monthReceive:200000,monthSend:200000,daySend:60000,dayReceiveOn:false,dayReceive:60000,feesCount:true},
     update:{available:true,version:'2'},
     months:['2026-10'],
@@ -228,8 +274,9 @@ if (!B) {
     openAppInfo:function(){toast('بيفتح معلومات التطبيق…')},
     openDefaultApps:function(){toast('بيفتح التطبيقات الافتراضية…')},
     openNoteAccess:function(){mock.listen={on:true,live:true,at:Date.now()};mock.hold.held=false;setTimeout(App.reload,300)},
-    askCallPerm:function(){mock.xfer.perm=mock.xfer.phone=true;mock.xfer.ready=mock.xfer.acc;setTimeout(App.reload,200)},
-    openAccessibility:function(){mock.xfer.acc=true;mock.xfer.ready=mock.xfer.perm;setTimeout(App.reload,300)},
+    askCallPerm:function(){mock.xfer.perm=mock.xfer.phone=true;mock.xfer.ready=mock.xfer.acc;mock.xfer.need=mock.xfer.acc?'':'off';setTimeout(App.reload,200)},
+    accDismiss:function(){mock.xfer.lost=false;setTimeout(App.reload,100)},
+    openAccessibility:function(){mock.xfer.acc=true;mock.xfer.lost=false;mock.xfer.ready=mock.xfer.perm;mock.xfer.need=mock.xfer.perm?'':'perm';setTimeout(App.reload,300)},
     setQuiet:function(on){mock.xfer.xqOn=on;if(on){mock.xfer.xq='';mock.xfer.xqWhy='';}setTimeout(App.reload,100)},
     setXferRemote:function(on){mock.xfer.remote=on;mock.xfer.line=on?'on':'off';setTimeout(App.reload,100)},
     setXferCode:function(c){mock.xfer.code=c||mock.xfer.def;setTimeout(App.reload,100);return true},
@@ -256,7 +303,7 @@ if (!B) {
 }
 
 /* ---------- helpers ---------- */
-var D, S = {screen:'home', stack:[], month:null, filter:'all', q:'', wallet:'vf', phone:null, personAll:true};
+var D, S = {screen:'home', stack:[], month:null, filter:'all', q:'', wallet:'vf', phone:null, personAll:true, sec:'', open:{}, more:0};
 var $app = document.getElementById('app');
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fmt(n){ if(n==null||isNaN(n)) return '—'; var r=Math.round(n*100)/100; var frac=Math.abs(r%1)>0.001; return r.toLocaleString('en-US',{minimumFractionDigits:frac?2:0,maximumFractionDigits:2}); }
@@ -273,10 +320,16 @@ function monthKey(t){ var d=new Date(t); return d.getFullYear()+'-'+('0'+(d.getM
 function dayKey(t){ var d=new Date(t); return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(); }
 function accLabel(w){ var n=nowOf(w); return n?n.label:(w.charAt(0)==='v'?'فودافون كاش':'اتصالات كاش'); }
 function wname(w){ return accLabel(w).replace(' كاش',''); }
+function wshort(w){ var n=wname(w), p=D.now[0]&&D.now[0].p; return D.now.length>1 && D.now.every(function(x){return x.p===p}) ? n.replace(/^(فودافون|اتصالات) – (?=خط )/,'') : n; }
 function nowOf(w){ return D.now.filter(function(x){return x.w===w})[0]; }
 var ICON = {
   gear:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   msg:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
+  home:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.2L12 4l8.5 7.2"/><path d="M5.8 9.6V19a1 1 0 0 0 1 1h10.4a1 1 0 0 0 1-1V9.6"/><path d="M10 20v-5.5h4V20"/></svg>',
+  list:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 5v14"/><path d="M12.8 15.8L16 19l3.2-3.2"/><path d="M8 19V5"/><path d="M4.8 8.2L8 5l3.2 3.2"/></svg>',
+  phone:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6"/><path d="M10.8 18h2.4"/></svg>',
+  wifi:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" role="img" aria-label="واي فاي"><path d="M2.8 9.6a13.6 13.6 0 0 1 18.4 0"/><path d="M6.2 13.4a8.7 8.7 0 0 1 11.6 0"/><path d="M9.6 17a3.7 3.7 0 0 1 4.8 0"/><path d="M12 20h.01"/></svg>',
+  data:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="داتا الموبايل"><path d="M8 20V4"/><path d="M4 8l4-4 4 4"/><path d="M16 4v16"/><path d="M12 16l4 4 4-4"/></svg>',
   search:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#555A60" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
   inA:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0B6B3F" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/></svg>',
   outA:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A33A1E" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>'
@@ -287,8 +340,31 @@ var toastT;
 function toast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(function(){t.classList.remove('show')},2200); }
 
 /* ---------- navigation ---------- */
-function go(screen, extra){ S.stack.push({screen:S.screen,wallet:S.wallet,phone:S.phone,scroll:window.scrollY}); S.screen=screen; for(var k in (extra||{})) S[k]=extra[k]; render(); window.scrollTo(0,0);
+function go(screen, extra){ S.stack.push({screen:S.screen,wallet:S.wallet,phone:S.phone,sec:S.sec,more:S.more,scroll:window.scrollY}); S.screen=screen; S.more=0; for(var k in (extra||{})) S[k]=extra[k]; render(); window.scrollTo(0,0);
   if (VIEW) try { history.pushState({n:S.stack.length}, ''); } catch(e){} }
+/* the places at the bottom. Each sits right on top of the home screen, so "back" from any of them is home */
+var TABS=['home','txs','sms','settings','dev'];
+function tab(t){
+  if (t===S.screen) { window.scrollTo({top:0,behavior:'smooth'}); return; }
+  var home=S.screen==='home'?{screen:'home',scroll:window.scrollY}:(S.stack[0]||{screen:'home'}), first=!S.stack.length;
+  S.stack=t==='home'?[]:[home]; S.screen=t; S.more=0;
+  render(); window.scrollTo(0,0);
+  if (VIEW && first && t!=='home') try { history.pushState({n:1}, ''); } catch(e){}
+  if (t==='sms') loadThreads();
+}
+function smsUnread(){ return VIEW?smsLines().reduce(function(a,l){return a+(l.unread||0)},0):((D.smsApp&&D.smsApp.unread)||0); }
+function fillNav(){
+  var el=document.getElementById('nav'), on=!!(D && D.permission && TABS.indexOf(S.screen)>=0);
+  document.body.classList.toggle('tabs', on);
+  if (!on) { el.innerHTML=''; return; }
+  var un=smsOn()?smsUnread():0, need=problems().length?'!':'';
+  var t=[['home','الرئيسية',ICON.home,''],['txs','العمليات',ICON.list,D.unknown.length?'!':'']];
+  if (smsOn()) t.push(['sms','الرسايل',ICON.msg,un?(un>99?'99+':String(un)):'']);
+  t.push(VIEW?['dev','الأندرويد',ICON.phone,need]:['settings','الإعدادات',ICON.gear,need]);
+  el.innerHTML='<div class="in4">'+t.map(function(x){ var me=S.screen===x[0];
+    return '<button data-act="tab" data-t="'+x[0]+'"'+(me?' class="on" aria-current="page"':'')+'>'+x[2]+'<span>'+x[1]+'</span>'+
+      (x[3]==='!'?'<i class="pt" title="فيه حاجة مستنياك"></i>':x[3]?'<span class="badge num">'+x[3]+'</span>':'')+'</button>'; }).join('')+'</div>';
+}
 /* the iPhone has no back button: the browser's back (and the swipe in Safari) goes back a screen, and so does a swipe in from the edge */
 if (VIEW) {
   window.addEventListener('popstate', function(){ if (S.stack.length || document.getElementById('sheet').classList.contains('open')) back(); });
@@ -300,7 +376,7 @@ if (VIEW) {
 function back(){
   if (document.getElementById('sheet').classList.contains('open')) { closeSheet(); return true; }
   var p=S.stack.pop(); if(!p) return false;
-  S.screen=p.screen; S.wallet=p.wallet; S.phone=p.phone; render(); window.scrollTo(0,p.scroll||0);
+  S.screen=p.screen; if (p.wallet) S.wallet=p.wallet; S.phone=p.phone; S.sec=p.sec||S.sec; S.more=p.more||0; render(); window.scrollTo(0,p.scroll||0);
   if (S.screen==='sms') loadThreads();
   return true;
 }
@@ -308,16 +384,18 @@ function back(){
 /* ---------- screens ---------- */
 function render(){
   if (!D) return;
-  if (!D.permission) { $app.innerHTML = onboarding(); return; }
+  if (!D.permission) { $app.innerHTML = onboarding(); fillNav(); return; }
   if ((S.screen==='sms'||S.screen==='chat') && !smsOn()) { S.screen='home'; S.stack=[]; }
-  var h = S.screen==='limits'?limitsScreen(): S.screen==='person'?personScreen(): S.screen==='unknown'?unknownScreen(): S.screen==='settings'?settingsScreen():
-    S.screen==='sms'?smsScreen(): S.screen==='chat'?chatScreen(): S.screen==='relay'?relayScreen(): home();
-  $app.innerHTML = h;
+  var scr={txs:txsScreen, limits:limitsScreen, person:personScreen, unknown:unknownScreen, settings:settingsScreen, sec:secScreen, dev:devScreen, sms:smsScreen, chat:chatScreen, relay:relayScreen}[S.screen]||home;
+  $app.innerHTML = scr(); drawnAt=Date.now();
   if (B.viewing) B.viewing(S.screen==='chat'?String(S.chatId||''):'');
   document.body.classList.toggle('chatting', S.screen==='chat');
-  fillTopbar(); watchCards();
+  if (!document.activeElement || !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) document.body.classList.remove('typing');
+  fillNav(); fillTopbar(); watchCards();
   var q=document.getElementById('q'); if(q){ q.value=S.q; }
 }
+/* a part that's folded until it's tapped, and stays open when the screen is drawn again */
+function fold(k, title, html, cls){ return '<details class="old'+(cls?' '+cls:'')+'" data-d="'+k+'"'+(S.open[k]?' open':'')+'><summary>'+title+'</summary>'+html+'</details>'; }
 
 function onboarding(){
   return '<div class="wrap" style="padding-top:48px;gap:20px">'+LOGO+
@@ -344,7 +422,7 @@ function txRow(t){
   return '<button class="tx" data-act="tx" data-id="'+esc(t.id)+'">'+
     '<span class="dot" style="background:'+(isIn?'var(--in-bg)':'var(--out-bg)')+'">'+(isIn?ICON.inA:ICON.outA)+'</span>'+
     '<span class="mid"><span class="who'+(t.name&&/^[0-9+]+$/.test(t.name)?' num':'')+'" style="text-align:right">'+esc(t.name||t.kind)+'</span>'+
-    '<span class="xs mute">'+esc(t.kind)+' · '+wname(t.w)+' · '+timeF.format(new Date(t.time))+'</span></span>'+
+    '<span class="xs mute">'+esc(t.kind)+' · '+esc(wshort(t.w))+' · '+timeF.format(new Date(t.time))+'</span></span>'+
     '<span class="amt"><b class="num '+(isIn?'in':'out')+'">'+(isIn?'+':'−')+fmt2(t.amount)+'</b>'+
     '<span class="xs mute">'+(t.fee>0?'+ '+fmt(t.fee)+' رسوم':(t.balance!=null?'رصيد '+fmt(t.balance):''))+'</span></span></button>';
 }
@@ -356,117 +434,109 @@ function txList(list){
   return out;
 }
 
-function limitsOf(n){ var g=D.settings, l=n.limits||{}; return {monthReceive:l.monthReceive!=null?l.monthReceive:g.monthReceive, monthSend:l.monthSend!=null?l.monthSend:g.monthSend, daySend:l.daySend!=null?l.daySend:g.daySend, dayReceiveOn:g.dayReceiveOn, dayReceive:g.dayReceive, feesCount:g.feesCount, own:!!l.own}; }
-function limitCard(n){
-  var st=limitsOf(n);
-  function bar(label, used, max, color){
-    var pct=Math.min(100, max>0?used/max*100:0);
-    return '<div class="lim"><div class="row small"><span>'+label+'</span><span class="num">'+fmt(used)+' / '+fmt(max)+'</span></div>'+
-      '<div class="bar"><i style="width:'+pct.toFixed(1)+'%;min-width:'+(used>0?'3px':'0')+';background:'+color+'"></i></div></div>';
-  }
-  var line;
-  if (n.locked>0) line='<span class="small" style="color:var(--bad-ink);font-weight:700">'+fmt(n.locked)+' ج هيتقفل عليهم للشهر الجاي</span>';
-  else if (n.balance!=null && n.canSendNow < n.balance - 0.009) line='<span class="small" style="color:var(--warn-ink);font-weight:600">تقدر تحوّل دلوقتي '+fmt(n.canSendNow)+' بس (حد اليوم)</span>';
-  else line='<span class="small in" style="font-weight:600">تقدر تحوّل دلوقتي '+(n.balance!=null?fmt(n.canSendNow)+' (رصيدك كله)':fmt(n.canSendNow))+' ✓</span>';
-  return '<button class="card col" style="gap:10px;text-align:right;width:100%" data-act="limits" data-w="'+n.w+'">'+
-    '<div class="row"><h2>حدود '+esc(n.label)+' الشهر ده</h2><span class="small" style="color:var(--blue);font-weight:600">التفاصيل ←</span></div>'+
-    bar('استلام', n.monthReceived, st.monthReceive, 'var(--in)')+
-    bar('تحويل', n.monthSent, st.monthSend, 'var(--out)')+
-    bar('تحويل النهارده', n.daySent, st.daySend, 'var(--day)')+
-    (st.dayReceiveOn?bar('استلام النهارده', n.dayReceived, st.dayReceive, '#2E7D9A'):'')+
-    line+'</button>';
+/* a long list is drawn a piece at a time: a month's hundreds of rows were built again with every small change */
+var PAGE=40;
+function listHtml(list){
+  var n=S.more||PAGE;
+  return txList(list.slice(0,n))+(list.length>n?'<button class="btn ghost" data-act="more">اعرض كمان ('+(list.length-n)+')</button>':'');
 }
 
-function home(){
-  var h='';
-  if (D.update && D.update.available) h+='<div class="banner"><span>فيه تحديث جديد للتطبيق</span><button data-act="dl">نزّله</button></div>';
-  h+='<div class="wrap">';
-  var opts=D.months.map(function(m){return '<option value="'+m+'"'+(m===S.month?' selected':'')+'>'+monthName(m)+'</option>'}).join('');
-  h+='<div class="row"><h1>محافظي</h1><div class="row" style="gap:8px">'+
-     '<select class="pill" id="month" aria-label="الشهر">'+opts+'</select>'+
-
-     '<button class="icon-btn" data-act="settings" aria-label="الإعدادات">'+ICON.gear+'</button></div></div>';
-
-  if (VIEW) h+=devCard();
-  if (smsOn()) h+=smsHomeCard();
-
-  // ---- what you can send right now, all wallets together ----
-  var act=D.now.filter(function(n){return n.hasData});
-  var canNow=0, bal=0, leftM=0, locked=0;
+function limitsOf(n){ var g=D.settings, l=n.limits||{}; return {monthReceive:l.monthReceive!=null?l.monthReceive:g.monthReceive, monthSend:l.monthSend!=null?l.monthSend:g.monthSend, daySend:l.daySend!=null?l.daySend:g.daySend, dayReceiveOn:g.dayReceiveOn, dayReceive:g.dayReceive, feesCount:g.feesCount, own:!!l.own}; }
+/* the wallet that can send the most by its limits (this month's and today's): marked, so it's seen at once */
+function bestW(){
+  function left(n){ return Math.min(n.sendLeftMonth,n.sendLeftDay); }
+  var ws=D.now.filter(function(n){return n.hasData}).sort(function(a,b){return left(b)-left(a)});
+  return ws.length>1 && left(ws[0])>left(ws[1]) ? ws[0].w : null;
+}
+/* one wallet on the home screen: its money, what it can send now, and what's left of its month. A tap opens all of it */
+function walletCard(n, best){
+  var st=limitsOf(n), used=st.monthSend>0?Math.min(100,n.monthSent/st.monthSend*100):0;
+  return '<button class="wcard'+(best?' sel':'')+'" data-act="limits" data-w="'+n.w+'">'+(best?'<span class="best">فاضلها تحويل أكتر</span>':'')+
+    '<span class="small mute">'+esc(n.label)+'</span>'+
+    (n.balance!=null?'<span class="big num" style="text-align:right'+(fmt2(n.balance).length>9?';font-size:'+(fmt2(n.balance).length>10?17:20)+'px':'')+'">'+fmt2(n.balance)+'</span>':'<span class="big" style="color:#8A8F95">—</span>')+
+    (n.hasData?
+      '<span class="can"'+(n.balance!=null && n.canSendNow<n.balance-0.009?' style="color:var(--warn-ink)"':'')+'>يحوّل دلوقتي '+fmt(n.canSendNow)+'</span>'+
+      '<span class="bar"><i style="width:'+used.toFixed(1)+'%;min-width:'+(n.monthSent>0?'3px':'0')+';background:var(--out)"></i></span>'+
+      '<span class="xs mute">فاضل تحويل '+fmt(n.sendLeftMonth)+'</span>'+
+      (st.monthReceive>0 && n.monthReceived>=st.monthReceive*0.75?'<span class="xs" style="color:var(--warn-ink);font-weight:600">فاضل استلام '+fmt(n.receiveLeft)+'</span>':'')+
+      (n.locked>0.5?'<span class="xs" style="color:var(--bad-ink);font-weight:700">'+fmt(n.locked)+' ج هيتقفلوا للشهر الجاي</span>':'')
+      :'<span class="xs mute">مفيش رسايل لسه</span>')+
+    (n.own?'<span class="xs mute num" style="text-align:right">'+esc(n.own)+'</span>':'')+'</button>';
+}
+/* all the money together, and the transfer button */
+function hero(){
+  var act=D.now.filter(function(n){return n.hasData}), canNow=0, bal=0, leftM=0, locked=0;
   act.forEach(function(n){ canNow+=n.canSendNow; bal+=(n.balance||0); leftM+=n.sendLeftMonth; locked+=n.locked; });
-  if (act.length) {
-    h+='<div class="hero"><span class="lbl">'+(act.length>1?'إجمالي '+(act.length===2?'المحفظتين':'المحافظ'):'رصيد المحفظة')+'</span>'+
-      '<span class="amt num" style="text-align:right">'+fmt2(bal)+'</span>'+
-      '<div class="sub"><div><span>تقدر تحوّل دلوقتي</span><b class="num" style="text-align:right">'+fmt2(canNow)+'</b></div>'+
-      '<div><span>فاضل تحويل الشهر ده</span><b class="num" style="text-align:right">'+fmt(leftM)+'</b></div></div>'+
-      (locked>0.5?'<div class="lock">'+fmt(locked)+' ج هيتقفلوا للشهر الجاي</div>':'')+'</div>';
-  }
-  if (xferShow()) h+='<button class="btn main" data-act="xfer" style="display:flex;align-items:center;justify-content:center;gap:8px">'+ICON.outA.replace('#A33A1E','#fff')+'<span>حوّل فودافون كاش'+(VIEW?' من الأندرويد':'')+'</span></button>';
+  var name='حوّل فودافون كاش'+(VIEW?' من الأندرويد':'');
+  if (!act.length) return xferShow()?'<button class="btn main" data-act="xfer">'+name+'</button>':'';
+  return '<div class="hero"><span class="lbl">'+(act.length>1?'إجمالي '+(act.length===2?'المحفظتين':'المحافظ'):'رصيد المحفظة')+'</span>'+
+    '<span class="amt num" style="text-align:right">'+fmt2(bal)+'</span>'+
+    '<div class="sub"><div><span>تقدر تحوّل دلوقتي</span><b class="num" style="text-align:right">'+fmt2(canNow)+'</b></div>'+
+    '<div><span>فاضل تحويل الشهر ده</span><b class="num" style="text-align:right">'+fmt(leftM)+'</b></div></div>'+
+    (locked>0.5?'<div class="lock">'+fmt(locked)+' ج هيتقفلوا للشهر الجاي</div>':'')+
+    (xferShow()?'<button class="hbtn" data-act="xfer">'+ICON.outA.replace('#A33A1E','currentColor')+'<span>'+name+'</span></button>':'')+'</div>';
+}
+/* the one thing that needs the user most, or nothing at all. The rest is in the settings' list */
+function alertStrip(){
+  var p=problems(), n=p.length-1;
+  if (n>=0) return alertBox(p[0], n>0 && !VIEW?'<button class="lnk" style="color:inherit;text-decoration:underline;align-self:flex-start" data-act="tab" data-t="settings">وفيه كمان '+(n===1?'حاجة ناقصة':n===2?'حاجتين ناقصين':n+' حاجات ناقصة')+' ←</button>':'');
   // the iPhone: notifications with the cashier sound come from Bark (set up once, from view.html)
-  if (VIEW && B.barkState && B.barkState()==='0') h+='<div class="minibat bark"><span>🔔 صوت الكاشير على الآيفون مع كل فلوس تدخل أو تخرج</span><button data-act="bark">شغّله</button></div>';
-  if (!VIEW && held()) h+='<div class="alert bad" style="gap:8px"><b>⚠️ الموبايل جمّد التطبيق '+dur(D.hold.gap)+' وهو مقفول</b>'+
-    '<span style="line-height:1.7">علشان كده التحويل اتأخر ومراحش الآيفون غير لما فتحت التطبيق. وفيه حل ليها من غير ما تغيّر تطبيق الرسايل.</span>'+
-    '<button class="btn main" data-act="fixhold">الحل</button></div>';
-  if (!VIEW && !smsOn() && lateAfterListen()) h+='<div class="minibat"><span>آخر تحويل وصل متأخر '+dur(D.hold.missLag)+' حتى مع «الوصول للإشعارات»</span><button data-act="fixhold">التفاصيل</button></div>';
-  if (!VIEW && notesOff()) h+='<div class="minibat"><span>إشعارات التطبيق مقفولة أو مستخبية، فمفيش إشعار بالتحويلات هنا</span><button data-act="notif">شغّلها</button></div>';
-  else if (!VIEW && !D.batteryOk) h+='<div class="minibat"><span>اسمح للتطبيق يشتغل في الخلفية عشان ميفوتش رسايل</span><button data-act="battery">اسمحله</button></div>';
+  if (VIEW && B.barkState && B.barkState()==='0') return '<div class="minibat bark"><span>🔔 صوت الكاشير على الآيفون مع كل فلوس تدخل أو تخرج</span><button data-act="bark">شغّله</button></div>';
+  return '';
+}
+function home(){
+  var h='', best=bestW();
+  if (D.update && D.update.available) h+='<div class="banner"><span>فيه تحديث جديد للتطبيق</span><button data-act="dl">نزّله</button></div>';
+  h+='<div class="wrap"><div class="row" style="min-height:40px"><h1>محافظي</h1>'+devLine()+'</div>'+alertStrip()+hero()+xferNow()+
+    '<div class="grid2" id="wallets" style="margin-top:'+(best?'8px':'0')+'">'+D.now.map(function(n){ return walletCard(n, n.w===best); }).join('')+'</div>';
+  var last=D.txs.slice().sort(function(a,b){return b.time-a.time}).slice(0,5);
+  return h+'<div class="row sect"><span>آخر العمليات</span><button class="lnk" data-act="tab" data-t="txs">كل العمليات ←</button></div>'+
+    '<div class="col" style="gap:8px">'+(last.length?txList(last):'<div class="empty">مفيش عمليات لسه</div>')+'</div></div>';
+}
 
-  // ---- each wallet ----
-  h+='<div class="grid2" id="wallets">'+D.now.map(function(n){
-    var sel=S.filter===n.w?' sel':'';
-    return '<button class="wcard'+sel+'" data-act="wallet" data-w="'+n.w+'"><span class="small mute">'+esc(n.label)+'</span>'+
-      (n.balance!=null?'<span class="big num" style="text-align:right">'+fmt2(n.balance)+'</span>':'<span class="big" style="color:#8A8F95">—</span>')+
-      (n.hasData?'<span class="can">يحوّل دلوقتي '+fmt(n.canSendNow)+'</span>':'<span class="xs mute">مفيش رسايل لسه</span>')+
-      (n.own?'<span class="xs mute num" style="text-align:right">'+esc(n.own)+'</span>':'')+'</button>';
-  }).join('')+'</div>';
-
-  // ---- this month ----
+/* «العمليات»: the month, the wallet, the search, and the whole list */
+function txsScreen(){
+  var cur=S.month===D.months[0], opts=D.months.map(function(m){return '<option value="'+m+'"'+(m===S.month?' selected':'')+'>'+monthName(m)+'</option>'}).join('');
+  var h='<div class="wrap"><div class="row"><h1>العمليات</h1><select class="pill" id="month" aria-label="الشهر">'+opts+'</select></div>';
+  if (D.now.length>1) h+='<div class="chips">'+[['all','الكل']].concat(D.now.map(function(n){return [n.w, wshort(n.w)]})).map(function(c){return '<button class="chip'+(S.filter===c[0]?' on':'')+'" data-act="filter" data-f="'+c[0]+'">'+esc(c[1])+'</button>'}).join('')+'</div>';
   var sm=D.summaries[S.month]||{}, ws=S.filter==='all'?D.now.map(function(n){return n.w}):[S.filter], ti=0,to=0,left=0;
   ws.forEach(function(w){ var x=sm[w], n=nowOf(w); if(x){ti+=x.inTotal;to+=x.outTotal;} if(n && n.hasData){ left+=Math.max(0, limitsOf(n).monthSend-(x?x.sent:0)); } });
-  h+='<div class="sect">'+(S.filter==='all'?'كل المحافظ':esc(accLabel(S.filter)))+' · '+monthName(S.month)+'</div>';
-  h+='<div class="card sum3"><div><span class="small mute">وارد</span><b class="num in">+'+fmt(ti)+'</b></div>'+
+  h+='<div class="card sum3" id="sum"><div><span class="small mute">وارد</span><b class="num in">+'+fmt(ti)+'</b></div>'+
      '<div><span class="small mute">صادر</span><b class="num out">−'+fmt(to)+'</b></div>'+
-     '<div><span class="small mute">'+(S.month===D.months[0]?'فاضل تحويل':'كان فاضل')+'</span><b class="num">'+fmt(left)+'</b></div></div>';
-
-  if (S.month===D.months[0]) {
-    D.now.forEach(function(n){ if(n.hasData && (S.filter==='all'||S.filter===n.w)) h+=limitCard(n); });
-  }
-
-  h+=xferRecent();
-  h+='<div class="sect">العمليات</div>';
-  h+='<label class="search">'+ICON.search+'<input id="q" placeholder="دوّر باسم أو رقم أو مبلغ" aria-label="بحث" inputmode="search"></label>';
-  h+='<div class="chips">'+[['all','الكل']].concat(D.now.map(function(n){return [n.w, wname(n.w)]})).map(function(c){return '<button class="chip'+(S.filter===c[0]?' on':'')+'" data-act="filter" data-f="'+c[0]+'">'+c[1]+'</button>'}).join('')+'</div>';
-  if (S.q) h+='<span class="xs mute">نتايج البحث في كل الشهور</span>';
-  h+='<div class="col" style="gap:8px" id="list">'+txList(filteredTx())+'</div>';
-
+     '<div><span class="small mute">'+(cur?'فاضل تحويل':'كان فاضل')+'</span><b class="num">'+fmt(left)+'</b></div></div>';
   if (D.unknown.length) h+='<button class="warnlink" data-act="unknown"><span>'+(D.unknown.length===1?'رسالة واحدة مش مفهومة':D.unknown.length+' رسايل مش مفهومة')+'، حددلها نوعها</span><span>←</span></button>';
-  if (VIEW && B.barkState && B.barkState()==='1') h+='<button class="pill" data-act="bark" style="align-self:center;margin-top:8px">🔔 صوت الكاشير على الآيفون: شغال</button>';
-  h+='</div>';
-  return h;
+  h+=xferAll();
+  h+='<label class="search">'+ICON.search+'<input id="q" placeholder="دوّر باسم أو رقم أو مبلغ" aria-label="بحث" inputmode="search"></label>';
+  h+='<div class="col" style="gap:8px" id="list">'+txsList()+'</div>';
+  if (!VIEW) h+='<button class="btn ghost" data-act="xls">📄 اعمل ملف Excel</button>';
+  return h+'</div>';
 }
+function txsList(){ return (S.q?'<span class="xs mute">نتايج البحث في كل الشهور</span>':'')+listHtml(filteredTx()); }
 
 function limitsScreen(){
-  var n=nowOf(S.wallet), st=limitsOf(nowOf(S.wallet)), sm=(D.summaries[D.months[0]]||{})[S.wallet]||{};
+  var n=nowOf(S.wallet), st=limitsOf(n), sm=(D.summaries[D.months[0]]||{})[S.wallet]||{};
   var h='<div class="wrap"><button class="back" data-act="back">→ رجوع</button>';
-  h+='<div class="col" style="gap:4px"><div class="row"><h1>حدود '+esc(n.label)+'</h1><button class="pill" data-act="accname">سمّيها</button></div>'+(n.own?'<span class="small mute">رقم المحفظة <span class="num">'+esc(n.own)+'</span></span>':'')+'<span class="small mute">'+monthName(D.months[0])+'</span><div class="card row" style="padding:12px 14px"><span class="small" style="line-height:1.7">الشهر: <b class="num">'+fmt(st.monthReceive)+'</b> استلام و<b class="num">'+fmt(st.monthSend)+'</b> تحويل<br>اليوم: <b class="num">'+fmt(st.daySend)+'</b> تحويل'+(st.own?'<br><span class="xs mute">حدود خاصة بالمحفظة دي</span>':'')+'</span><button class="pill" data-act="acclim" data-w="'+n.w+'">غيّرها</button></div></div>';
+  h+='<div class="row"><div class="col" style="gap:2px"><h1>'+esc(n.label)+'</h1>'+(n.own?'<span class="small mute num" style="text-align:right">'+esc(n.own)+'</span>':'')+'</div><button class="pill" data-act="accname">سمّيها</button></div>';
+  h+='<div class="card grid2"><div class="col" style="gap:0"><span class="small mute">الرصيد</span><b class="big num" style="text-align:right">'+fmt2(n.balance)+'</b></div><div class="col" style="gap:0"><span class="small mute">يحوّل دلوقتي</span><b class="big num in" style="text-align:right">'+fmt(n.canSendNow)+'</b></div></div>';
   var canMonth = n.balance!=null?Math.min(n.balance,n.sendLeftMonth):n.sendLeftMonth;
   if (n.locked>0) h+='<div class="alert bad"><b>'+fmt(n.locked)+' ج هيتقفل عليهم للشهر الجاي</b><span style="line-height:1.7">في المحفظة '+fmt(n.balance)+'، بس فاضلك تحوّل '+fmt(n.sendLeftMonth)+' بس الشهر ده. الباقي يتحوّل من أول الشهر الجاي.</span></div>';
   else if (n.balance!=null && n.canSendNow < n.balance-0.009) h+='<div class="alert mid"><b>النهارده فاضلك تحوّل '+fmt(n.canSendNow)+' بس</b><span style="line-height:1.7">حد اليوم '+fmt(st.daySend)+'، وبيتجدد الساعة 12 بالليل.</span></div>';
-  else h+='<div class="alert good"><b>رصيدك كله تقدر تحوّله</b><span>مفيش فلوس متقفلة الشهر ده.</span></div>';
+  var canX=xferShow() && (X().accounts||[]).some(function(a){return a.w===n.w});
+  h+='<div class="'+(canX?'grid2':'col')+'">'+(canX?'<button class="btn main" data-act="xfer" data-w="'+esc(n.w)+'">حوّل منها</button>':'')+'<button class="btn ghost" data-act="wtx" data-w="'+esc(n.w)+'">عملياتها</button></div>';
 
   function big(label, used, max, color, note){
     var pct=Math.min(100, max>0?used/max*100:0);
     return '<div class="col"><div class="row" style="font-size:15px"><b style="font-weight:600">'+label+'</b><span class="num">'+fmt(used)+' / '+fmt(max)+'</span></div>'+
      '<div class="bar" style="height:10px"><i style="width:'+pct.toFixed(1)+'%;min-width:'+(used>0?'3px':'0')+';background:'+color+'"></i></div><span class="small mute">'+note+'</span></div>';
   }
-  h+='<div class="card col" style="gap:16px">'+
+  h+='<div class="card col" style="gap:16px"><div class="row"><h2>حدود '+monthName(D.months[0])+'</h2><button class="pill" data-act="acclim" data-w="'+n.w+'">غيّر الحدود</button></div>'+
     big('الاستلام', n.monthReceived, st.monthReceive, 'var(--in)', n.receiveLeft<=0?'<span style="color:var(--out);font-weight:600">وصلت الحد، مش هتقدر تستلم تاني الشهر ده</span>':'فاضلك تستلم '+fmt(n.receiveLeft)+' الشهر ده')+
     big('التحويل', n.monthSent, st.monthSend, 'var(--out)', 'فاضلك '+fmt(n.sendLeftMonth)+' الشهر ده'+(st.feesCount?' (الرسوم محسوبة)':''))+
     big('تحويل النهارده', n.daySent, st.daySend, 'var(--day)', 'فاضلك '+fmt(n.sendLeftDay)+' النهارده')+
     (st.dayReceiveOn?big('استلام النهارده', n.dayReceived, st.dayReceive, '#2E7D9A', 'فاضلك '+fmt(n.receiveLeftDay)+' النهارده'):'')+
-  '</div>';
+    (st.own?'<span class="xs mute">حدود خاصة بالمحفظة دي</span>':'')+'</div>';
 
-  h+='<div class="card col calc" style="gap:4px"><h2 style="margin-bottom:6px">الحسبة</h2>'+
+  h+=fold('calc','الحسبة بالتفصيل','<div class="col calc" style="gap:4px;margin-top:8px">'+
     '<div class="row"><span>رصيد أول الشهر</span><span class="num">'+fmt(sm.start)+'</span></div>'+
     '<div class="row in"><span>استلمت</span><span class="num">+'+fmt(sm.inTotal||0)+'</span></div>'+
     '<div class="row out"><span>حوّلت</span><span class="num">−'+fmt(sm.outTotal||0)+'</span></div>'+
@@ -474,17 +544,13 @@ function limitsScreen(){
     '<hr><div class="row" style="font-weight:700"><span>الرصيد دلوقتي</span><span class="num">'+fmt(n.balance)+'</span></div>'+
     '<div class="row in" style="font-weight:700"><span>تقدر تحوّل الشهر ده</span><span class="num">'+fmt(canMonth)+'</span></div>'+
     '<div class="row in hl" style="font-weight:700"><span>تقدر تحوّل دلوقتي</span><span class="num">'+fmt(n.canSendNow)+'</span></div>'+
-    '<div class="row" style="font-weight:700;color:var(--bad-ink)"><span>متقفل للشهر الجاي</span><span class="num">'+fmt(n.locked)+'</span></div>'+
-  '</div>';
-
-  if (xferShow() && (X().accounts||[]).some(function(a){return a.w===n.w})) h+='<button class="btn main" data-act="xfer" data-w="'+esc(n.w)+'">حوّل من المحفظة دي</button>';
-  h+='<div class="card col" style="gap:8px;font-size:14px;line-height:1.7"><h2>التنبيهات اللي هتجيلك</h2>'+
+    '<div class="row" style="font-weight:700;color:var(--bad-ink)"><span>متقفل للشهر الجاي</span><span class="num">'+fmt(n.locked)+'</span></div></div>');
+  return h+fold('warns','التنبيهات اللي هتجيلك','<div class="col" style="gap:8px;font-size:14px;line-height:1.7;margin-top:8px">'+
     '<span>• لما الاستلام يعدّي '+fmt(st.monthReceive*0.75)+': فاضلك كام تستلم</span>'+
     '<span>• لما تقفل حد الاستلام</span>'+
     '<span>• أول ما يبقى فيه فلوس هتتقفل للشهر الجاي</span>'+
     '<span>• لما تحويل اليوم يقرب من '+fmt(st.daySend)+'</span>'+
-    '<span>• أول الشهر: الحد اتفتح من جديد</span></div>';
-  return h+'</div>';
+    '<span>• أول الشهر: الحد اتفتح من جديد</span></div>')+'</div>';
 }
 
 function personScreen(){
@@ -497,8 +563,7 @@ function personScreen(){
      '<span class="num mute" style="text-align:right">'+esc(p)+'</span>'+(smsName&&smsName!==name?'<span class="xs mute">الاسم في الرسايل: '+esc(smsName)+'</span>':'')+'</div>';
   h+='<div class="card sum3"><div><span class="small mute">بعتلي</span><b class="num in">+'+fmt(ti)+'</b></div><div><span class="small mute">بعتله</span><b class="num out">−'+fmt(to)+'</b></div><div><span class="small mute">عمليات</span><b>'+list.length+'</b></div></div>';
   h+='<div class="chips"><button class="chip'+(S.personAll?' on':'')+'" data-act="pall" data-v="1">من الأول</button><button class="chip'+(!S.personAll?' on':'')+'" data-act="pall" data-v="0">الشهر ده</button></div>';
-  h+='<div class="col" style="gap:8px">'+txList(list)+'</div></div>';
-  return h;
+  return h+'<div class="col" style="gap:8px">'+listHtml(list)+'</div></div>';
 }
 
 function unknownScreen(){
@@ -514,21 +579,136 @@ function unknownScreen(){
   return h+'</div>';
 }
 
-function settingsScreen(){
-  var st=D.settings;
-  function num(id,label,v){ return '<div class="field"><label for="'+id+'">'+label+'</label><input class="num" style="text-align:right" type="number" inputmode="decimal" id="'+id+'" value="'+v+'"></div>'; }
-  var h='<div class="wrap"><button class="back" data-act="back">→ رجوع</button><h1>الإعدادات</h1>';
+/* ---------- what's missing, exactly: one alert on the first screen, and the full list in the settings ---------- */
+var ACCN='«محافظي: التحويل التلقائي»';
+var WHYOFF='الأندرويد بيقفله لوحده لما «محافظي» يتقفل بالقوة، وده بيحصل من «إغلاق الكل» على بعض الموبايلات.';
+function permNeed(){ return {k:'perm', lvl:'bad', t:'إذن المكالمات مقفول', d:'من غيره «محافظي» ميقدرش يطلب كود التحويل.', act:'callperm', b:'اسمح',
+  steps:['افتح «محافظي» على الأندرويد.','دوس «اسمح» في التنبيه اللي فوق، وبعدها «سماح» '+en('Allow')+'.']}; }
+function accNeed(){
+  var x=X(), hint=S.accTried&&!VIEW?restrictedHint('«إمكانية الوصول»', true):'';
+  if (x.need==='stuck') return {k:'stuck', lvl:'bad', t:'«التحويل التلقائي» مفتوح بس واقف', d:'اقفل المفتاح بتاعه وافتحه تاني مرة واحدة، والتحويل هيرجع يشتغل.', act:'accset', b:'صلّحه', more:hint,
+    steps:['افتح «محافظي» على الأندرويد ودوس «صلّحه» في التنبيه اللي فوق.','هتفتح «إمكانية الوصول» '+en('Accessibility')+': اختار '+ACCN+'.','اقفل المفتاح، وبعدها افتحه تاني.']};
+  if (x.lost) return {k:'off', lvl:'bad', t:'«التحويل التلقائي» اتقفل', d:'التحويل مش هيشتغل لحد ما تفتحه تاني.', why:WHYOFF, act:'accset', b:'صلّحه', no:'accno', more:hint,
+    steps:['افتح «محافظي» على الأندرويد ودوس «صلّحه» في التنبيه اللي فوق.','هتفتح «إمكانية الوصول» '+en('Accessibility')+': اختار '+ACCN+' وشغّل المفتاح.'], note:WHYOFF+' فبلاش تقفله كده.'};
+  return {k:'off', lvl:'mid', t:'«التحويل التلقائي» مقفول', d:'شغّله مرة واحدة: هو اللي بيكتب الرقم السري في شاشة فودافون ويقرا ردها، وبيبص على الشاشة وقت التحويل بس.', act:'accset', b:'شغّله', more:hint,
+    steps:['افتح «محافظي» على الأندرويد ← الإعدادات ← التحويل، ودوس «شغّله».','هتفتح «إمكانية الوصول» '+en('Accessibility')+': اختار '+ACCN+' وشغّل المفتاح.']};
+}
+/* the one thing that keeps transfers from working, or null. An Android with an older «محافظي» only says "not ready" */
+function xNeed(){
+  var x=X();
+  if (x.ready || !xferCan()) return null;
+  if (x.need==null && x.acc==null) return {k:'?', lvl:'bad', t:'فيه حاجة واحدة مقفولة', d:'', steps:[
+    'نزّل تحديث «محافظي» على الأندرويد (هيظهرلك فوق أول ما تفتحه)، وهو هيقولك إيه الناقص بالظبط.',
+    'غالباً «التحويل التلقائي» اتقفل: افتح إعدادات الأندرويد ← إمكانية الوصول '+en('Accessibility')+' ← التطبيقات المثبتة '+en('Installed apps')+' ← '+ACCN+' وشغّل المفتاح.'], note:WHYOFF+' فبلاش تقفله كده.'};
+  return x.need==='perm' || (x.need==null && !(x.perm && x.phone)) ? permNeed() : accNeed();
+}
+/* the same, said on the iPhone: it's the Android that has to be touched */
+function xNeedV(){
+  var n=xNeed(); if (!n) return null;
+  return {k:n.k, lvl:'bad', t:n.k==='?'?'التحويل واقف من عند الأندرويد':n.k==='stuck'?'«التحويل التلقائي» واقف على الأندرويد':n.t+' على الأندرويد',
+    d:n.k==='?'?'فيه مفتاح اتقفل على الأندرويد، غالباً «التحويل التلقائي». التحويل من هنا مش هيشتغل لحد ما يتفتح.':'التحويل من هنا مش هيشتغل لحد ما '+(n.k==='perm'?'تسمح بيه':n.k==='stuck'?'تقفله وتفتحه':'تفتحه')+' من الأندرويد نفسه.', act:'how', ds:' data-k="x"', b:'أصلّحه إزاي؟', steps:n.steps, note:n.note};
+}
+var LKSTEPS=['افتح «محافظي» على الأندرويد ← الإعدادات ← التحويل.','في «افتح قفل الشاشة لوحده» اكتب رقم قفل شاشة الأندرويد واحفظه.'];
+/* everything that needs the user, the most important first */
+function problems(){
+  if (!D) return [];
+  var x=X(), p=[], n;
+  if (VIEW) {
+    if (!xferShow()) return p;
+    n=xNeedV(); if (n) p.push(n);
+    else if (x.hold && x.lkBad) p.push({k:'lk', lvl:'mid', t:'رقم قفل الأندرويد المحفوظ اتمسح', d:'اتكتب والأندرويد فضل مقفول، فالتحويل من هنا هيستنى لحد ما تفتح الأندرويد بإيدك.', act:'how', ds:' data-k="lk"', b:'أصلّحه إزاي؟', steps:LKSTEPS});
+    return p;
+  }
+  n=xNeed();
+  if (n && (n.k==='stuck' || (n.k==='off' && x.lost) || (n.k==='perm' && (x.remote || (x.list||[]).length)))) p.push(n);
+  if (x.lk==='bad' && x.hold && x.remote) p.push({k:'lk', lvl:'mid', t:'رقم قفل الشاشة المحفوظ اتمسح', d:'اتكتب والموبايل فضل مقفول، فالتحويل من الآيفون هيستنى لحد ما تفتح الموبايل بإيدك.', act:'sec', ds:' data-s="xf"', b:'احفظه تاني'});
+  if (held()) p.push({k:'held', lvl:'bad', t:'الموبايل جمّد التطبيق '+dur(D.hold.gap)+' وهو مقفول', d:'علشان كده التحويل اتأخر ومراحش الآيفون غير لما فتحت التطبيق.', act:'fixhold', b:'الحل'});
+  else if (!smsOn() && lateAfterListen()) p.push({k:'late', lvl:'mid', t:'آخر تحويل وصل متأخر '+dur(D.hold.missLag), d:'حتى مع «الوصول للإشعارات».', act:'fixhold', b:'الحل'});
+  if (notesOff()) p.push({k:'notes', lvl:'mid', t:'إشعارات التطبيق مقفولة أو مستخبية', d:'فمفيش إشعار بالتحويلات على الموبايل ده.', act:'notif', b:'شغّلها'});
+  if (D.batteryOk===false) p.push({k:'bat', lvl:'mid', t:'الشغل في الخلفية مقفول', d:'اسمح بيه علشان ميفوتش «محافظي» رسايل وهو مقفول.', act:'battery', b:'اسمح'});
+  return p;
+}
+/* one alert: what, why in a line, and the button that fixes it */
+function alertBox(a, more){
+  return '<div class="alert '+a.lvl+'"><b>'+a.t+'</b>'+(a.d?'<span class="small" style="line-height:1.7">'+a.d+(a.why?' '+a.why:'')+'</span>':'')+
+    '<div class="row" style="margin-top:4px"><button class="btn main" data-act="'+a.act+'"'+(a.ds||'')+'>'+a.b+'</button>'+(a.no?'<button class="xbtn" data-act="'+a.no+'" aria-label="مش عايزه">✕</button>':'')+'</div>'+
+    (a.more||'')+(more||'')+'</div>';
+}
+function stepsHtml(s){ return '<ol class="steps">'+s.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ol>'; }
+function noteHtml(t){ return t?'<span class="xs mute" style="line-height:1.7">'+t+'</span>':''; }
+function howSheet(k){
+  var n=k==='lk'?{t:'رقم قفل الأندرويد', steps:LKSTEPS}:xNeedV();
+  if (!n) { closeSheet(); return; }
+  openSheet('<h2>'+n.t+'</h2><span class="small mute" style="line-height:1.7">ده بيتعمل من الأندرويد نفسه، ومينفعش من هنا (أندرويد مش بيسمح بيه من بعيد).</span>'+
+    '<div class="card">'+stepsHtml(n.steps)+'</div>'+noteHtml(n.note)+'<button class="btn ghost" data-act="closesheet">تمام</button>');
+}
+/* the settings' list: every thing the app needs from this phone, ✓ or what to press */
+function checks(){
+  var x=X(), sy=D.sync||{on:false}, c=[], late=lateAfterListen();
+  function add(s,t,d,act,b,ds,more){ c.push({s:s,t:t,d:d,act:act,b:b,ds:ds||'',more:more||''}); }
+  if (xferCan()) {
+    var pm=!!(x.perm&&x.phone), used=x.remote||(x.list||[]).length>0, an=x.acc?null:accNeed(), pn=permNeed();
+    if (pm) add('ok','إذن المكالمات'); else add(used?'no':'na', pn.t, pn.d, pn.act, pn.b);
+    if (!an) add('ok','التحويل التلقائي'); else add(an.k==='stuck'||x.lost?'no':'na', an.t, an.d, an.act, an.b, '', an.more);
+    if (x.remote && x.sec) {
+      if (x.lk==='on') add('ok','فتح قفل الشاشة وقت التحويل');
+      else if (x.lk==='bad') add('no','رقم قفل الشاشة المحفوظ اتمسح','اتكتب والموبايل فضل مقفول.','sec','احفظه',' data-s="xf"');
+      else if (x.hold) add('na','رقم قفل الشاشة مش محفوظ','فالتحويل من الآيفون بيستنى الموبايل يتفتح.','sec','احفظه',' data-s="xf"');
+    }
+  }
+  if (smsOn()) add('ok','الرسايل بتوصل في نفس اللحظة');
+  else if (held() || late) add('no','الرسايل بتوصل متأخر','الموبايل بيجمّد «محافظي» وهو مقفول.','fixhold','الحل');
+  else add('ok', listenOn()?'الرسايل بتوصل في نفس اللحظة':'قراية الرسايل');
+  if (notesOff()) add('no','إشعارات التطبيق مقفولة','','notif','شغّلها'); else add('ok','إشعارات التطبيق');
+  if (D.batteryOk===false) add('no','الشغل في الخلفية مقفول','','battery','اسمح'); else add('ok','الشغل في الخلفية');
+  if (!sy.on) add('na','الآيفون مش متوصل','','sec','وصّله',' data-s="iph"');
+  else if (sy.error) add('na','الآيفون: آخر رفع ماتمش','هيحاول تاني لوحده أول ما النت يرجع.');
+  else add('ok','الآيفون', sy.last?'آخر رفع '+whenF(sy.last):'');
+  return c;
+}
+function checksCard(){
+  var cs=checks(), no=cs.filter(function(c){return c.s==='no'}), rest=cs.filter(function(c){return c.s!=='no'});
+  function rows(l){ return l.map(function(c){
+    return '<div class="chk '+c.s+'"><span class="m">'+(c.s==='ok'?'✓':c.s==='no'?'!':'–')+'</span><span class="mid"><b>'+c.t+'</b>'+(c.d?'<span class="xs mute">'+c.d+'</span>':'')+'</span>'+
+      (c.act?'<button class="pill" data-act="'+c.act+'"'+c.ds+'>'+c.b+'</button>':'')+'</div>'+c.more; }).join(''); }
+  if (!no.length) return fold('checks', rest.some(function(c){return c.s==='na'})?'✓ الأساسي كله شغال':'✓ كل حاجة شغالة', rows(rest), 'good');
+  return '<div class="card" id="checks"><h2 style="margin-bottom:4px">'+(no.length===1?'فيه حاجة ناقصة':no.length===2?'فيه حاجتين ناقصين':'فيه '+no.length+' حاجات ناقصة')+'</h2>'+rows(no)+'</div>'+
+    fold('checks', '✓ الباقي ('+rest.length+')', rows(rest), 'good');
+}
 
-  // wallets on this phone
-  var lines=D.lines||{}, manual=Object.keys(lines).length>0 || S.editLines;
-  h+='<div class="card col" style="gap:12px"><h2>المحافظ اللي على الموبايل</h2>';
-  if (!manual) {
-    h+='<span class="small mute" style="line-height:1.7">التطبيق بيعرفها لوحده من الرسايل. ظاهر دلوقتي:</span>'+
-      '<div class="col" style="gap:4px">'+D.now.map(function(n){return '<span style="font-size:15px">• '+esc(n.label)+(n.own?' <span class="num mute small">'+esc(n.own)+'</span>':'')+'</span>'}).join('')+'</div>'+
-      '<button class="btn ghost" data-act="editlines">حددها بنفسي</button><span class="xs mute" style="line-height:1.6">مثلاً لو مفيش اتصالات كاش على الموبايل ده، أو فيه خطين فودافون.</span>';
-  } else {
+/* the settings: what's missing on top, then a short menu. Each line opens its own page */
+var SECS={wal:['👛','المحافظ والحدود','المحافظ اللي على الموبايل وحد كل واحدة'], xf:['💸','التحويل','التحويل من هنا ومن الآيفون وقفل الشاشة'], iph:['📱','الآيفون','اللينك والباسورد وإشعارات الآيفون'],
+  not:['🔔','الإشعارات','إشعار مع كل عملية وصوت الكاشير'], run:['💬','الرسايل والتشغيل','تطبيق الرسايل والشغل في الخلفية'], app:['⬇️','التطبيق','التحديثات وملف Excel']};
+function settingsScreen(){
+  var need={}; problems().forEach(function(p){ var s={perm:'xf',off:'xf',stuck:'xf',lk:'xf',held:'run',late:'run',bat:'run',notes:'not'}[p.k]; if (s) need[s]=1; });
+  return '<div class="wrap"><h1>الإعدادات</h1>'+checksCard()+
+    '<div class="menu">'+Object.keys(SECS).filter(function(k){ return k!=='xf' || xferCan(); }).map(function(k){
+      var end=need[k]?'<span class="end" style="color:var(--bad-ink)">ناقصه حاجة</span>':k==='app'?'<span class="end">'+(D.update&&D.update.available?'<span style="color:var(--blue)">فيه تحديث</span>':'نسخة '+esc(D.version))+'</span>':'';
+      return '<button data-act="sec" data-s="'+k+'"><span class="ic">'+SECS[k][0]+'</span><span class="mid"><b>'+SECS[k][1]+'</b><span class="xs mute">'+SECS[k][2]+'</span></span>'+end+'<span class="end">←</span></button>';
+    }).join('')+'</div></div>';
+}
+function secScreen(){
+  var f={wal:secWal, xf:secXf, iph:secIph, not:secNot, run:secRun, app:secApp};
+  if (!f[S.sec]) S.sec='app';
+  return '<div class="wrap"><button class="back" data-act="back">→ رجوع</button><h1>'+SECS[S.sec][1]+'</h1>'+f[S.sec]()+'</div>';
+}
+
+function secWal(){
+  var st=D.settings, lines=D.lines||{}, manual=Object.keys(lines).length>0 || S.editLines, h='';
+  function num(id,label,v){ return '<div class="field"><label for="'+id+'">'+label+'</label><input class="num" style="text-align:right" type="number" inputmode="decimal" id="'+id+'" value="'+v+'"></div>'; }
+  // each wallet on this phone, with its limits
+  h+='<div class="card col" style="gap:4px"><h2>المحافظ</h2>'+D.now.map(function(n){
+    var l=limitsOf(n);
+    return '<div class="row" style="gap:10px;padding:8px 0;border-bottom:1px solid var(--line)"><div class="col" style="gap:2px"><b style="font-size:15px;font-weight:600">'+esc(n.label)+(n.own?' <span class="num mute small" style="font-weight:400">'+esc(n.own)+'</span>':'')+'</b>'+
+      '<span class="xs mute num" style="text-align:right">'+fmt(l.monthReceive)+' / '+fmt(l.monthSend)+' / '+fmt(l.daySend)+'</span>'+
+      (l.own?'<span class="xs mute">حدود خاصة</span>':'')+'</div><button class="pill" data-act="acclim" data-w="'+n.w+'">غيّرها</button></div>';
+  }).join('')+'<span class="xs mute" style="margin-top:4px">الأرقام: استلام الشهر / تحويل الشهر / تحويل اليوم</span></div>';
+  // which wallet is on which line, when it can't tell by itself
+  if (!manual) h+=fold('lines','المحافظ دي مش مظبوطة؟','<div class="col" style="gap:8px;margin-top:8px"><span class="small mute" style="line-height:1.7">التطبيق بيعرفها لوحده من الرسايل. لو غلط (مثلاً مفيش اتصالات كاش على الموبايل ده، أو فيه خطين فودافون) حددها بنفسك.</span><button class="btn ghost" data-act="editlines">حددها بنفسي</button></div>');
+  else {
     var pls=(D.phoneLines&&D.phoneLines.length)?D.phoneLines:[{key:'1',n:'1',wallets:[],own:[]},{key:'2',n:'2',wallets:[],own:[]}];
     var hasCfg=Object.keys(lines).length>0;
+    h+='<div class="card col" style="gap:12px"><h2>كل خط عليه إيه</h2>';
     pls.forEach(function(pl){
       var v = lines[pl.key]!=null?lines[pl.key]:(lines[pl.n]!=null?lines[pl.n]:(hasCfg?'':(pl.wallets[0]||'')));
       var saw=pl.wallets.map(function(w){return w==='vf'?'فودافون كاش':'اتصالات كاش'}).join(' و');
@@ -537,97 +717,114 @@ function settingsScreen(){
         '</select><span class="xs mute">'+(saw?'جالها رسايل '+saw:'مجالهاش رسايل محافظ لسه')+'</span></div>';
     });
     if (D.noLine) h+='<span class="xs mute" style="line-height:1.6">فيه رسايل قديمة الموبايل مكتبش جت على أنهي خط، هتتحسب على أول محفظة من نفس الشركة.</span>';
-    h+='<button class="btn main" data-act="savelines">احفظ</button><button class="btn ghost" data-act="autolines">خليه يعرفها لوحده</button>';
+    h+='<button class="btn main" data-act="savelines">احفظ</button><button class="btn ghost" data-act="autolines">خليه يعرفها لوحده</button></div>';
   }
-  h+='</div>';
-
-  // each wallet's limits
-  h+='<div class="card col" style="gap:10px"><h2>حدود كل محفظة</h2>'+D.now.map(function(n){
-    var l=limitsOf(n);
-    return '<div class="row" style="gap:10px;padding:6px 0;border-bottom:1px solid var(--line)"><div class="col" style="gap:2px"><b style="font-size:15px;font-weight:600">'+esc(n.label)+'</b>'+
-      '<span class="xs mute num" style="text-align:right">'+fmt(l.monthReceive)+' / '+fmt(l.monthSend)+' / '+fmt(l.daySend)+'</span>'+
-      (l.own?'<span class="xs mute">حدود خاصة</span>':'')+'</div><button class="pill" data-act="acclim" data-w="'+n.w+'">غيّرها</button></div>';
-  }).join('')+'<span class="xs mute">الأرقام: استلام الشهر / تحويل الشهر / تحويل اليوم</span></div>';
-
-  h+='<div class="card col" style="gap:14px"><h2>الحدود العادية لأي محفظة</h2><span class="small mute" style="line-height:1.7">دي اللي بتتحسب لأي محفظة ملهاش حدود خاصة.</span>'+
+  // the limits of any wallet with none of its own
+  return h+fold('deflim','الحدود العادية لأي محفظة','<div class="col" style="gap:14px;margin-top:8px"><span class="small mute" style="line-height:1.7">دي اللي بتتحسب لأي محفظة ملهاش حدود خاصة.</span>'+
     num('s_mr','حد الاستلام في الشهر',st.monthReceive)+num('s_ms','حد التحويل في الشهر',st.monthSend)+num('s_ds','حد التحويل في اليوم',st.daySend)+
     '<label class="switch"><span style="font-size:15px">الرسوم بتتحسب من الحد</span><input type="checkbox" id="s_fee"'+(st.feesCount?' checked':'')+'></label>'+
     '<label class="switch"><span style="font-size:15px">فيه حد يومي للاستلام كمان</span><input type="checkbox" id="s_dro"'+(st.dayReceiveOn?' checked':'')+'></label>'+
     num('s_dr','حد الاستلام في اليوم',st.dayReceive)+
-    '<button class="btn main" data-act="save">احفظ</button></div>';
-
-  var sy=D.sync||{on:false};
-  h+='<div class="card col" style="gap:10px" id="syncCard"><h2>شوفه من موبايل تاني</h2>';
-  if (!sy.on) {
-    h+='<span class="small mute" style="line-height:1.7">افتح الحساب من الآيفون أو أي موبايل تاني، للاطلاع بس، ويجيلك إشعار هناك أول ما أي فلوس تدخل أو تخرج. الحساب بيتقفل بالباسورد قبل ما يطلع من هنا، ومن غير الباسورد محدش يقدر يفتحه، حتى لو معاه اللينك.</span>'+
-      pwField()+'<button class="btn main" data-act="syncon">اعمل لينك</button>';
-  } else {
-    h+='<div class="linkbox">'+esc(sy.link)+'</div>'+
-      '<div class="grid2"><button class="btn ghost" data-act="synccopy">انسخ</button><button class="btn ghost" data-act="syncshare">ابعته</button></div>'+
-      '<span class="xs mute" style="line-height:1.6">'+(sy.error?'آخر رفع ماتمش ('+esc(sy.error)+')، هيحاول تاني مع أول عملية.':(sy.last?'آخر رفع '+dayF.format(new Date(sy.last))+' · '+timeF.format(new Date(sy.last)):'لسه بيرفع…'))+'</span>'+
-      '<div class="col small" style="gap:6px;line-height:1.7"><b>على الآيفون:</b>'+
-        '<span>1. افتح اللينك في سفاري.</span>'+
-        '<span>2. من زرار المشاركة اختار "Add to Home Screen".</span>'+
-        '<span>3. افتحه من الأيقونة الجديدة، واكتب الباسورد مرة واحدة.</span>'+
-        '<span>4. دوس "شغّل الإشعارات" ووافق.</span></div>'+
-      (held()?'<div class="alert bad"><b>⚠️ الموبايل بيجمّد التطبيق وهو مقفول، فالإشعار مبيوصلش الآيفون غير لما تفتحه</b><button class="btn main" data-act="fixhold">صلّحه دلوقتي</button></div>':
-       D.batteryOk===false||D.watch===false||D.notifOk===false?'<div class="alert mid"><b>⚠️ الموبايل ده بيوقّف التطبيق وهو مقفول، فالإشعارات بتتأخر</b><span style="line-height:1.7">اسمح له مرة واحدة بالزرارين دول، والتحويل يوصل الآيفون في نفس اللحظة حتى والتطبيق مقفول.</span>'+bgBtns()+'</div>':'')+
-      '<div class="grid2"><button class="btn ghost" data-act="syncnew">لينك وباسورد جداد</button><button class="btn ghost" data-act="syncoff">اقفله</button></div>'+
-      '<span class="xs mute" style="line-height:1.6">"لينك وباسورد جداد" بيقفل القديم على أي موبايل كان فاتحه. الباسورد مش محفوظ في أي حتة، فلو نسيته اعمل جديد.</span>';
-  }
-  h+='</div>';
-
-  if (sy.on) h+='<div class="card col" style="gap:10px"><h2>إشعارات الآيفون</h2>'+
-    '<span class="small mute" style="line-height:1.7">غير رسايل المحافظ: الأكواد ورسايل الناس، والمكالمات الفايتة، وإشعارات تطبيقات تختارها (زي واتساب)، وتنبيه لو البطارية قلّت أو الشاحن اتشال أو خط من غير شبكة. تقدر تغيّرها من الآيفون كمان.</span>'+
-    '<button class="btn ghost" data-act="relay">اختار</button></div>';
-
-  h+='<div class="card col" style="gap:6px"><h2>الإشعارات</h2>'+
-    '<label class="switch"><span style="font-size:15px">إشعار مع كل عملية</span><input type="checkbox" id="s_txn"'+(D.txNotify?' checked':'')+'></label>'+
-    '<span class="xs mute" style="line-height:1.6">أول ما فلوس تدخل أو تخرج يجيلك إشعار بالمبلغ والاسم والرصيد، بصوت الكاشير 💰. تنبيهات الحدود بتيجي دايماً.</span>'+
-    (B.testTone?'<button class="btn ghost" data-act="testtone">🔔 جرّب صوت الكاشير</button>':'')+
-    (notesOff()?'<div class="alert mid"><b>⚠️ إشعارات التطبيق مقفولة أو مستخبية</b><span style="line-height:1.7">الموبايل مش بيعرض إشعارات «محافظي»'+(D.notes&&D.watch&&!D.notes.line?'، حتى سطر «💰 محافظي شغال» مش ظاهر':'')+'. دوس تحت وشغّل «السماح بالإشعارات» وكل الأنواع اللي تحتها.</span><button class="btn ghost" data-act="notif">شغّل الإشعارات</button></div>':'')+'</div>';
-
-  var mo=D.months.map(function(m){return '<option value="'+m+'">'+monthName(m)+'</option>'}).join('');
-  var wo='<option value="all">كل المحافظ</option>'+D.now.map(function(n){return '<option value="'+n.w+'">'+esc(n.label)+'</option>'}).join('');
-  h+='<div class="card col" style="gap:10px"><h2>صدّر الحساب لـ Excel</h2>'+
-    '<div class="grid2"><select id="ex_m" class="pill" style="min-height:48px;border-radius:10px">'+mo+'</select><select id="ex_w" class="pill" style="min-height:48px;border-radius:10px">'+wo+'</select></div>'+
-    '<button class="btn ghost" data-act="export">اعمل الملف وابعته</button><span class="xs mute" style="line-height:1.6">ملف بيتفتح على Excel، تقدر تبعته واتساب أو إيميل أو تحفظه على Drive.</span></div>';
-
-  h+='<div class="card col" style="gap:10px"><h2>التحويلات توصل في نفس اللحظة</h2>'+(smsOn()?smsOnBox(true):holdSteps())+'</div>';
-  if (xferCan()) h+=xferSettings();
-  h+='<div class="card col" style="gap:10px"><h2>التشغيل في الخلفية</h2>'+bgState()+'</div>';
-  h+='<div class="card col" style="gap:10px"><h2>الرسايل</h2><span class="small mute" style="line-height:1.7">لو حاسس إن فيه عملية ناقصة، خلي التطبيق يقرا كل الرسايل من الأول.</span><button class="btn ghost" data-act="rescan">اقرا الرسايل من جديد</button></div>';
-  h+='<div class="card col" style="gap:10px"><h2>التطبيق</h2><span class="small mute">النسخة '+esc(D.version)+'</span><button class="btn ghost" data-act="chkupd">شوف فيه تحديث</button></div>';
-  return h+'</div>';
+    '<button class="btn main" data-act="save">احفظ</button></div>');
 }
 
-/* ---------- «حالة الأندرويد» and «إشعارات الآيفون» ---------- */
+function secIph(){
+  var sy=D.sync||{on:false}, h='<div class="card col" style="gap:10px" id="syncCard"><h2>شوفه من موبايل تاني</h2>';
+  if (!sy.on) return h+'<span class="small mute" style="line-height:1.7">افتح الحساب من الآيفون أو أي موبايل تاني، للاطلاع بس، ويجيلك إشعار هناك أول ما أي فلوس تدخل أو تخرج. الحساب بيتقفل بالباسورد قبل ما يطلع من هنا، ومن غير الباسورد محدش يقدر يفتحه، حتى لو معاه اللينك.</span>'+
+      pwField()+'<button class="btn main" data-act="syncon">اعمل لينك</button></div>';
+  h+='<div class="linkbox">'+esc(sy.link)+'</div>'+
+    '<div class="grid2"><button class="btn ghost" data-act="synccopy">انسخ</button><button class="btn ghost" data-act="syncshare">ابعته</button></div>'+
+    '<span class="xs mute" style="line-height:1.6">'+(sy.error?'آخر رفع ماتمش ('+esc(sy.error)+')، هيحاول تاني لوحده.':(sy.last?'آخر رفع '+dayF.format(new Date(sy.last))+' · '+timeF.format(new Date(sy.last)):'لسه بيرفع…'))+'</span></div>';
+  h+='<div class="menu"><button data-act="relay"><span class="ic">🔔</span><span class="mid"><b>إشعارات الآيفون</b><span class="xs mute">الأكواد ورسايل الناس والمكالمات الفايتة وواتساب والبطارية</span></span><span class="end">←</span></button></div>';
+  h+=fold('iphow','إزاي تفتحه على الآيفون','<ol class="steps"><li>افتح اللينك في سفاري.</li><li>من زرار المشاركة اختار "Add to Home Screen".</li><li>افتحه من الأيقونة الجديدة، واكتب الباسورد مرة واحدة.</li><li>دوس "شغّل الإشعارات" ووافق.</li></ol>');
+  return h+fold('ipoff','غيّر اللينك أو اقفله','<div class="col" style="gap:8px;margin-top:8px"><span class="xs mute" style="line-height:1.6">"لينك وباسورد جداد" بيقفل القديم على أي موبايل كان فاتحه. الباسورد مش محفوظ في أي حتة، فلو نسيته اعمل جديد.</span>'+
+    '<button class="btn ghost" data-act="syncnew">لينك وباسورد جداد</button><button class="btn ghost" data-act="syncoff">اقفله</button></div>');
+}
+
+function secNot(){
+  return '<div class="card col" style="gap:6px">'+
+    '<label class="switch"><span style="font-size:15px">إشعار مع كل عملية</span><input type="checkbox" id="s_txn"'+(D.txNotify?' checked':'')+'></label>'+
+    '<span class="xs mute" style="line-height:1.6">أول ما فلوس تدخل أو تخرج يجيلك إشعار بالمبلغ والاسم والرصيد، بصوت الكاشير 💰. تنبيهات الحدود بتيجي دايماً.</span>'+
+    (B.testTone?'<button class="btn ghost" data-act="testtone">🔔 جرّب صوت الكاشير</button>':'')+'</div>'+
+    (notesOff()?'<div class="alert mid"><b>إشعارات التطبيق مقفولة أو مستخبية</b><span class="small" style="line-height:1.7">دوس تحت وشغّل «السماح بالإشعارات» وكل الأنواع اللي تحتها.</span><button class="btn main" data-act="notif">شغّل الإشعارات</button></div>':
+      '<button class="btn ghost" data-act="notif">إعدادات إشعارات «محافظي» في الموبايل</button>');
+}
+
+function secRun(){
+  return '<div class="card col" style="gap:10px"><h2>التحويلات توصل في نفس اللحظة</h2>'+(smsOn()?smsOnBox(true):holdSteps())+'</div>'+
+    '<div class="card col" style="gap:10px"><h2>التشغيل في الخلفية</h2>'+bgState()+(D.batteryOk===false&&(smsOn()||listenOn())?bgBtns():'')+'</div>'+
+    '<div class="card col" style="gap:10px"><h2>فيه عملية ناقصة؟</h2><span class="small mute" style="line-height:1.7">خلي التطبيق يقرا كل الرسايل من الأول.</span><button class="btn ghost" data-act="rescan">اقرا الرسايل من جديد</button></div>';
+}
+
+function secApp(){
+  var u=D.update&&D.update.available;
+  return '<div class="card col" style="gap:10px"><h2>التحديثات</h2><span class="small mute">النسخة اللي عندك '+esc(D.version)+'</span>'+
+    (u?'<button class="btn main" data-act="dl">نزّل التحديث الجديد</button>':'<button class="btn ghost" data-act="chkupd">شوف فيه تحديث</button>')+'</div>'+
+    '<div class="card col" style="gap:10px"><h2>صدّر الحساب لـ Excel</h2><span class="small mute" style="line-height:1.7">ملف بيتفتح على Excel، تقدر تبعته واتساب أو إيميل أو تحفظه على Drive.</span><button class="btn ghost" data-act="xls">اعمل الملف</button></div>';
+}
+function xlsSheet(){
+  openSheet('<h2>صدّر الحساب لـ Excel</h2>'+
+    '<div class="field"><label for="ex_m">الشهر</label><select id="ex_m" class="pill" style="min-height:48px;border-radius:10px">'+D.months.map(function(m){return '<option value="'+m+'"'+(m===S.month?' selected':'')+'>'+monthName(m)+'</option>'}).join('')+'</select></div>'+
+    '<div class="field"><label for="ex_w">المحفظة</label><select id="ex_w" class="pill" style="min-height:48px;border-radius:10px"><option value="all">كل المحافظ</option>'+D.now.map(function(n){return '<option value="'+n.w+'"'+(n.w===S.filter?' selected':'')+'>'+esc(n.label)+'</option>'}).join('')+'</select></div>'+
+    '<button class="btn main" data-act="export">اعمل الملف وابعته</button>');
+}
+
+/* ---------- the Android, seen from the iPhone: a small button on the first screen, and its own page ---------- */
 function agoT(t){ var ms=Date.now()-t; return ms<90000?'دلوقتي':'من '+dur(ms); }
 function bars(l){ var h='<span class="bars" aria-label="'+l+' من 4">'; for (var i=1;i<=4;i++) h+='<i class="'+(i<=l?'on':'')+'" style="height:'+(3+i*2.25)+'px"></i>'; return h+'</span>'; }
+function devInfo(){
+  var d=VIEW&&B.devState?B.devState():null; if (!d) return null;
+  var seen=+d.seen||0, quiet=seen?Date.now()-seen:0;
+  return {s:d.s, seen:seen, quiet:quiet, gone:seen>0 && quiet>15*60000, on:!!(B.live && B.live()==='1') || (seen>0 && quiet<6*60000)};
+}
+/* 0 = on, 1 = none, 2 = emergency calls only, 3 = off, -1 = can't tell */
+function simBad(m){ return m.st===1||m.st===2||m.st===3; }
+function batIcon(p, low){ return '<svg width="21" height="12" viewBox="0 0 21 12" aria-hidden="true" style="flex:none"><rect x=".75" y=".75" width="16.5" height="10.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="18.6" y="4" width="1.8" height="4" rx=".9" fill="currentColor"/><rect x="2.6" y="2.6" width="'+(12.8*Math.max(6,Math.min(100,p))/100).toFixed(1)+'" height="6.8" rx="1.2" fill="'+(low?'#C62828':'currentColor')+'"/></svg>'; }
+function devLine(){
+  var d=devInfo(), h=''; if (!d) return '';
+  var s=d.s;
+  if (d.gone) h='<span>📱</span><span class="w">مش على النت من '+dur(d.quiet)+'</span>';
+  else {
+    h='<i class="led'+(d.on?'':' off')+'"></i>';
+    if (!s) h+='<span>الأندرويد</span>';
+    else {
+      var low=s.bat<=20 && !s.chg;
+      if (s.bat>=0) h+='<span class="num'+(low?' w':'')+'" style="display:inline-flex;align-items:center;gap:4px">'+batIcon(s.bat, low)+s.bat+'%'+(s.chg?'⚡':'')+'</span>';
+      h+=s.air?'<span class="w">✈️</span>':s.net==='wifi'?ICON.wifi:s.net==='data'?ICON.data:s.net==='none'?'<span class="w">مفيش نت</span>':'';
+      (s.sims||[]).forEach(function(m){ h+=simBad(m)?'<span class="w">خط '+m.slot+' ✕</span>':m.st===0&&m.lvl>=0?bars(m.lvl):''; });
+    }
+  }
+  return '<button class="devline'+(d.gone?' bad':'')+'" data-act="tab" data-t="dev" aria-label="حالة الأندرويد">'+h+'</button>';
+}
 function devCard(){
-  if (!B.devState) return '';
-  var d=B.devState(); if (!d) return '';
-  var s=d.s, seen=+d.seen||0, quiet=seen?Date.now()-seen:0, live=B.live && B.live()==='1';
-  var gone=seen>0 && quiet>15*60000;
-  var h='<div class="card col dev'+(gone?' bad':'')+'"><div class="row"><b style="font-size:15px">📱 الأندرويد</b><span class="xs'+(gone?'':' mute')+'">'+
-    (live||(seen&&quiet<6*60000)?'متصل':seen?'آخر مرة '+agoT(seen):'')+'</span></div>';
-  if (gone) h+='<span class="small" style="line-height:1.6;color:var(--bad-ink)"><b>مش على النت من '+dur(quiet)+'.</b> ممكن النت فصل أو البطارية خلصت أو الموبايل وقّف «محافظي». التحويل والرسايل من هنا هيستنوا لحد ما يرجع.</span>';
+  var d=devInfo(); if (!d) return '';
+  var s=d.s;
+  var h='<div class="card col dev'+(d.gone?' bad':'')+'"><div class="row"><b style="font-size:15px">📱 حالته دلوقتي</b><span class="xs'+(d.gone?'':' mute')+'">'+
+    (d.on?'متصل':d.seen?'آخر مرة '+agoT(d.seen):'')+'</span></div>';
+  if (d.gone) h+='<span class="small" style="line-height:1.6;color:var(--bad-ink)"><b>مش على النت من '+dur(d.quiet)+'.</b> ممكن النت فصل أو البطارية خلصت أو الموبايل وقّف «محافظي». التحويل والرسايل من هنا هيستنوا لحد ما يرجع.</span>';
   if (s) {
     var f=[];
     if (s.bat>=0) f.push('<span'+(s.bat<=20&&!s.chg?' class="warn"':'')+'>'+(s.bat<=20?'🪫 ':'🔋 ')+s.bat+'%'+(s.chg?' ⚡ على الشاحن':s.full?'':' · مش على الشاحن')+'</span>');
     if (s.air) f.push('<span class="warn">✈️ وضع الطيران</span>');
     f.push(s.net==='wifi'?'<span>🛜 واي فاي</span>':s.net==='data'?'<span>📡 داتا الموبايل</span>':s.net==='none'?'<span class="warn">مفيش نت</span>':s.net?'<span>🌐 على النت</span>':'');
     (s.sims||[]).forEach(function(m){
-      var bad=m.st===1||m.st===2||m.st===3;   // 0 = on, 1 = none, 2 = emergency calls only, 3 = off, -1 = can't tell
+      var bad=simBad(m);
       f.push('<span'+(bad?' class="warn"':'')+'>خط '+m.slot+(m.name?' · '+esc(m.name):'')+
         (m.st===0?(m.lvl>=0?bars(m.lvl):''):m.st===2?' · طوارئ بس':bad?' · مفيش شبكة':'')+'</span>');
     });
     if (s.perm===false) f.push('<span class="xs mute">الخطوط: محتاج إذن المكالمات على الأندرويد</span>');
     h+='<div class="facts">'+f.join('')+'</div>';
-    if (s.t && Date.now()-s.t>6*60000 && !gone) h+='<span class="xs mute">الحالة دي '+agoT(s.t)+'</span>';
+    if (s.t && Date.now()-s.t>6*60000 && !d.gone) h+='<span class="xs mute">الحالة دي '+agoT(s.t)+'</span>';
   } else h+='<span class="xs mute" style="line-height:1.6">البطارية والشبكة هيظهروا هنا أول ما الأندرويد ياخد آخر تحديث لـ«محافظي».</span>';
+  if (xferShow() && X().ready && !d.gone) h+='<span class="small" style="line-height:1.7;color:var(--in);font-weight:600">✓ جاهز للتحويل من هنا</span>'+(X().hold?'<span class="xs mute" style="line-height:1.6">'+holdNote()+'</span>':'');
   h+='<button class="pill" data-act="relay" style="align-self:flex-start">🔔 إشعارات الآيفون</button>';
   return h+'</div>';
+}
+function devScreen(){
+  var bk=B.barkState?B.barkState():'';
+  return '<div class="wrap"><h1>الأندرويد</h1>'+
+    problems().map(function(a){ return '<div class="alert '+a.lvl+'"><b>'+a.t+'</b><span class="small" style="line-height:1.7">'+a.d+'</span>'+stepsHtml(a.steps)+noteHtml(a.note)+'</div>'; }).join('')+devCard()+
+    (bk==='1'?'<button class="pill" data-act="bark" style="align-self:flex-start">🔔 صوت الكاشير على الآيفون: شغال</button>':bk==='0'?'<button class="btn ghost" data-act="bark">🔔 شغّل صوت الكاشير على الآيفون</button>':'')+'</div>';
 }
 /* the choices: from the data, with what was just changed on the iPhone until the Android says it took it */
 function RL(){
@@ -660,13 +857,13 @@ function relayScreen(){
   h+='<div class="card col" style="gap:2px"><h2>المكالمات</h2>'+sw('calls','📞 المكالمات الفايتة','في Bark دوس على الإشعار وتتصل بيه من الآيفون');
   if (!r.callPerm) {
     if (!VIEW) h+='<button class="btn ghost" data-act="calllog" style="margin-top:6px">اسمح بسجل المكالمات</button><span class="xs mute rlnote">اختار «سماح» (Allow). من غيره المكالمة بتيجي من إشعار تطبيق الاتصال بس لو «الوصول للإشعارات» شغال.</span>';
-    else h+='<span class="xs rlnote" style="color:var(--out)">'+(r.listen?'دلوقتي بتيجي من إشعار تطبيق الاتصال. علشان تبقى مظبوطة أكتر':'علشان توصلك')+': على الأندرويد افتح «محافظي» ← الإعدادات ← إشعارات الآيفون ← «اسمح بسجل المكالمات» مرة واحدة.</span>';
+    else h+='<span class="xs rlnote" style="color:var(--out)">'+(r.listen?'دلوقتي بتيجي من إشعار تطبيق الاتصال. علشان تبقى مظبوطة أكتر':'علشان توصلك')+': على الأندرويد افتح «محافظي» ← الإعدادات ← الآيفون ← إشعارات الآيفون ← «اسمح بسجل المكالمات» مرة واحدة.</span>';
   }
   h+='</div>';
   h+='<div class="card col" style="gap:2px"><h2>تطبيقات تانية</h2>';
   if (!r.listen) {
     h+='<span class="small mute rlnote">علشان إشعارات تطبيق زي واتساب توصلك، «محافظي» محتاج «الوصول للإشعارات» على الأندرويد.</span>'+
-      (VIEW?'<span class="xs mute rlnote">على الأندرويد: «محافظي» ← الإعدادات ← إشعارات الآيفون ← «شغّل الوصول للإشعارات».</span>':'<button class="btn ghost" data-act="noteacc" style="margin-top:6px">شغّل الوصول للإشعارات</button>');
+      (VIEW?'<span class="xs mute rlnote">على الأندرويد: «محافظي» ← الإعدادات ← الآيفون ← إشعارات الآيفون ← «شغّل الوصول للإشعارات».</span>':'<button class="btn ghost" data-act="noteacc" style="margin-top:6px">شغّل الوصول للإشعارات</button>');
   } else {
     var seen=r.seen||[], shown={};
     if (!seen.length && !apps.length) h+='<span class="small mute rlnote">لسه مفيش تطبيق بعت إشعار من ساعة التحديث. أول ما تطبيق زي واتساب يبعت إشعار على الأندرويد هيظهر هنا وتختاره.</span>';
@@ -686,7 +883,7 @@ function relayScreen(){
 }
 
 function held(){ return !!(D.hold && D.hold.held); }
-function notesOff(){ var n=D.notes; return D.notifOk===false || !!(n && ((D.watch && !n.line) || n.watch===0 || n.tx===0)); }
+function notesOff(){ var n=D.notes; return D.notifOk===false || !!(n && (n.watch===0 || n.tx===0)); }
 var ALARM='<span class="xs mute" style="line-height:1.6">علامة المنبّه ⏰ اللي فوق جنب الساعة دي من «محافظي»: بيصحّي نفسه بيها كل دقيقة علشان الموبايل ميجمّدوش. مش منبّه هيرن.</span>';
 function times(n){ return n===2?'مرتين':n<=10?n+' مرات':n+' مرة'; }
 function en(t){ return '<bdi dir="ltr" style="white-space:nowrap">('+t+')</bdi>'; }
@@ -703,20 +900,18 @@ function bgState(){
     return '<div class="alert bad"><b>⚠️ الموبايل جمّد التطبيق '+dur(H.gap)+' وهو مقفول</b>'+
       '<span style="line-height:1.7">آخر مرة '+dayF.format(new Date(H.at))+' الساعة '+timeF.format(new Date(H.at))+(H.n>1?'، واتكررت '+times(H.n):'')+'.'+
       (H.missLag?' وآخر تحويل وصل التطبيق بعد '+dur(H.missLag)+' من وصول الرسالة.':'')+
-      ' وهو متجمّد مفيش أي حاجة في التطبيق بتشتغل، ولا حتى استقبال الرسايل، لحد ما تفتحه. الحل في «التحويلات توصل في نفس اللحظة» اللي فوق.</span></div>'+
-      '<details class="old"><summary>أو الإعدادات (مش مضمونة على الموبايل ده)</summary>'+oldSteps()+'</details>';
+      ' وهو متجمّد مفيش أي حاجة في التطبيق بتشتغل، ولا حتى استقبال الرسايل، لحد ما تفتحه. الحل فوق في «التحويلات توصل في نفس اللحظة».</span></div>';
   }
   if (H.at) {
     return '<div class="alert good"><b>✓ اتصلحت</b><span style="line-height:1.7">التطبيق فضل صاحي '+dur(H.best)+' والشاشة مقفولة من غير ما الموبايل يجمّده، فالتحويل بيوصل الآيفون في نفس اللحظة.</span></div>'+
-      '<span class="xs mute" style="line-height:1.6">لو رجع جمّده تاني هيظهرلك تنبيه أحمر فوق على طول.</span>'+ALARM;
+      '<span class="xs mute" style="line-height:1.6">لو رجع جمّده تاني هيظهرلك تنبيه في الرئيسية على طول.</span>'+ALARM;
   }
-  return '<span class="small mute" style="line-height:1.7">التطبيق شغال ومستني التحويلات (علشان كده فيه سطر «💰 محافظي شغال» ثابت فوق). وبيراقب نفسه: لو الموبايل جمّده وهو مقفول هيظهرلك تنبيه أحمر على طول.</span>'+ALARM+bgBtns();
+  return '<span class="small mute" style="line-height:1.7">التطبيق شغال ومستني التحويلات (علشان كده فيه سطر «💰 محافظي شغال» ثابت فوق). وبيراقب نفسه: لو الموبايل جمّده وهو مقفول هيظهرلك تنبيه في الرئيسية على طول.</span>'+ALARM+bgBtns();
 }
 function smsOn(){ return VIEW ? !!(D && D.sms && D.sms.msgs && D.sms.msgs.length) : !!(D && D.smsApp && D.smsApp.on); }
 function smsCan(){ return !VIEW && !!(D && D.smsApp && D.smsApp.can && !D.smsApp.on); }
 function smsOnBox(more){
   return '<div class="alert good"><b>✓ «محافظي» هو تطبيق الرسايل</b><span style="line-height:1.7">أندرويد بيدّي أي رسالة لتطبيق الرسايل الأول علشان يحفظها، والموبايل مبيقدرش يمنعها عنه حتى لو جمّده. فالتحويل بيروح الآيفون أول ما الرسالة توصل، والتحويل من الآيفون بيصحّي الموبايل برسالة.</span></div>'+
-    '<button class="btn ghost" data-act="sms">افتح الرسايل</button>'+
     (more?'<button class="btn ghost" data-act="defapps">رجّع تطبيق الرسايل القديم</button><span class="xs mute" style="line-height:1.6">هتفتح «التطبيقات الافتراضية»: اختار «تطبيق الرسايل» وبعدين التطبيق القديم. كل الرسايل هتلاقيها فيه، بس الموبايل هيرجع يجمّد «محافظي» والتحويل يتأخر تاني.</span>':'');
 }
 function smsAppBox(){
@@ -725,11 +920,10 @@ function smsAppBox(){
     '<b style="font-size:16px">الحل: خلّي «محافظي» تطبيق الرسايل</b>'+
     '<span class="small">الموبايل ده بيجمّد «محافظي» والشاشة مطفية، ومفيش حاجة بتوصله: لا الإشعارات ولا النت. الحاجة الوحيدة اللي أندرويد مجبر يوصّلها فوراً هي الرسايل لتطبيق الرسايل، علشان يحفظها وإلا تضيع.</span>'+
     '<span class="small">فلما «محافظي» يبقى تطبيق الرسايل: إشعار أي تحويل بيروح الآيفون في نفس اللحظة، والتحويل من الآيفون بيصحّي الأندرويد برسالة ويتم حتى والشاشة مقفولة.</span>'+
-    '<span class="small">فلما «محافظي» يبقى تطبيق الرسايل، أي تحويل بيروح الآيفون في نفس اللحظة حتى لو الموبايل مقفول بقاله ساعات.</span>'+
     '<button class="btn main" data-act="smsapp">خليه تطبيق الرسايل</button>'+
     '<span class="xs mute" style="line-height:1.6">هيظهرلك سؤال من أندرويد: اختار «محافظي» ودوس «تعيين كافتراضي» '+en('Set as default')+'.</span>'+
     '<div class="col xs mute" style="gap:4px;line-height:1.6">'+
-      '<span>• كل رسايلك هتلاقيها في «محافظي» في خانة «💬 الرسايل» فوق، كل خط لوحده، وتقدر ترد منها، وكل رسالة بيجيلك عليها إشعار.</span>'+
+      '<span>• كل رسايلك هتلاقيها في «محافظي» في «الرسايل» تحت، كل خط لوحده، وتقدر ترد منها، وكل رسالة بيجيلك عليها إشعار.</span>'+
       '<span>• الرسايل القديمة زي ما هي، ولو رجعت لتطبيق الرسايل القديم هتلاقي كل حاجة فيه، حتى اللي وصلت وانت على «محافظي».</span>'+
       '<span>• رسايل الصور والفيديو (MMS) مبتتفتحش فيه.</span>'+
       '<span>• ترجع في أي وقت من الإعدادات ← التطبيقات الافتراضية ← تطبيق الرسايل.</span></div>'+
@@ -771,15 +965,17 @@ function X(){ return (D && D.xfer) || {accounts:[],list:[]}; }
 function xferCan(){ return !!(X().accounts && X().accounts.length); }
 function xferShow(){ return xferCan() && (!VIEW || !!X().remote); }
 var XST={run:['⏳','بيحوّل…','var(--blue)'],ok:['✓','اتحوّل','var(--in)'],fail:['✗','ماتمش','var(--out)'],stop:['✋','وقف','var(--out)'],unsure:['؟','شوف ردّ فودافون','var(--day)'],sent:['📨','اتبعت للأندرويد…','var(--blue)']};
+/* "transferring…" for half an hour: the app was closed in the middle of it, so nobody saw how it ended */
+function xSt(x){ return x.st==='run' && Date.now()-(x.up||x.at)>30*60000 ? 'unsure' : x.st; }
 function xferRows(list){
   return list.map(function(x){
-    var st=XST[x.st]||XST.fail;
+    var k=xSt(x), st=XST[k]||XST.fail, msg=k!==x.st?'محدش شاف التحويل ده خلص إزاي. شوف رسالة فودافون أو الرصيد قبل ما تحوّل تاني.':x.msg;
     return '<div class="tx" style="align-items:flex-start"><div class="dot" style="background:#ECEDE9;color:'+st[2]+';font-weight:700">'+st[0]+'</div>'+
       '<div class="mid"><span class="who"><span class="num">'+fmt(x.a)+'</span> ج لـ <span class="num">'+esc(x.to)+'</span></span>'+
       '<span class="xs" style="color:'+st[2]+';font-weight:600">'+st[1]+xferLineOf(x.w)+(x.from==='iphone'?' · من الآيفون':'')+' · '+whenF(x.up||x.at)+'</span>'+
       (x.sms?'<span class="xs" style="color:var(--in);font-weight:600">🧾 اتأكد برسالة فودافون'+(x.ref?' · رقم العملية <span class="num">'+esc(x.ref)+'</span>':'')+'</span>':
         (x.st==='ok'||x.st==='unsure')&&Date.now()-(x.up||x.at)<15*60000?'<span class="xs mute">مستني رسالة فودافون…</span>':'')+
-      (x.msg&&!x.sms?'<span class="xs mute" style="line-height:1.6;white-space:normal">'+esc(x.msg)+'</span>':'')+
+      (msg&&!x.sms?'<span class="xs mute" style="line-height:1.6;white-space:normal">'+esc(msg)+'</span>':'')+
       (x.trace&&x.trace.length&&x.st!=='ok'?'<details style="font-size:12px;color:var(--mute)"><summary style="cursor:pointer">اللي حصل خطوة بخطوة</summary><ol style="margin:4px 0;padding-inline-start:18px;line-height:1.7">'+
         x.trace.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ol></details>':'')+
       (x.sms&&txOf(x.sms)?'<button class="pill" style="align-self:flex-start;margin-top:4px" data-act="receipt" data-id="'+esc(x.sms)+'">🧾 الإيصال</button>':'')+'</div></div>';
@@ -936,63 +1132,69 @@ function wakeSheet(why){
     '<button class="btn ghost" data-act="closesheet">مش محتاج</button>');
 }
 
-function xferRecent(){
+/* the app's own transfers, newest first, with the one just sent from the iPhone until the Android has it */
+function xfList(){
+  var l=(X().list||[]).slice(), s=S.xfSent;
+  if (s) { if (l.some(function(x){return x.id===s.id}) || Date.now()-s.at>11*60000) S.xfSent=null; else l.unshift(s); }
+  return l;
+}
+/* on the first screen: what's on its way, what just ended, or a last one that didn't go. The rest is in «العمليات» */
+function xferNow(){
   if (!xferCan()) return '';
-  var now=Date.now(), list=(X().list||[]).filter(function(x){return now-(x.up||x.at)<3*86400000}).slice(0,4);
-  if (S.xfSent && !(X().list||[]).some(function(x){return x.id===S.xfSent.id})) { if (now-S.xfSent.at<11*60000) list.unshift(S.xfSent); else S.xfSent=null; }
-  if (!list.length) return '';
-  return '<div class="sect">التحويلات من التطبيق</div><div class="col" style="gap:8px">'+xferRows(list)+'</div>';
+  var now=Date.now(), l=xfList();
+  function going(x){ var k=xSt(x); return k==='run'||k==='sent'; }
+  function age(x){ return now-(x.up||x.at); }
+  var a=l.filter(going), done=l.filter(function(x){ return !going(x) && age(x)<30*60000; }).slice(0, Math.max(0,2-a.length));
+  if (!a.length && !done.length && l[0] && xSt(l[0])!=='ok' && age(l[0])<3*3600000) done=[l[0]];
+  a=a.concat(done);
+  return a.length?'<div class="col" style="gap:8px" id="xnow">'+xferRows(a)+'</div>':'';
 }
-function xferSteps(){
-  var x=X();
-  return '<div class="col" style="gap:8px;line-height:1.7">'+
-    (x.perm&&x.phone?'<span class="small">1. إذن المكالمات ✓</span>':'<b>1. اسمح لـ«محافظي» يطلب الكود</b><button class="btn ghost" data-act="callperm">اسمح</button><span class="xs mute">دوس «سماح» لـ«إجراء المكالمات الهاتفية وإدارتها». ده علشان يطلب الكود على خط فودافون كاش بس.</span>')+
-    (x.acc?'<span class="small">2. «التحويل التلقائي» شغال ✓</span>':'<b>2. شغّل «التحويل التلقائي»</b><button class="btn ghost" data-act="accset">افتح إمكانية الوصول</button>'+
-      '<span class="xs mute" style="line-height:1.6">في «إمكانية الوصول» '+en('Accessibility')+' ← «التطبيقات المثبتة» '+en('Installed apps')+' اختار «محافظي: التحويل التلقائي» وشغّله. هو اللي بيكتب الرقم السري في شاشة فودافون ويقرا الرد، وبيبص على الشاشة وقت التحويل بس.</span>'+
-      restrictedHint('«إمكانية الوصول»', S.accTried))+
-    '</div>';
+/* …and in «العمليات»: all of them, folded */
+function xferAll(){
+  var l=xferCan()?xfList():[];
+  return l.length?fold('xfers','التحويلات اللي اتعملت من التطبيق ('+l.length+')','<div class="col" style="gap:8px;margin-top:10px">'+xferRows(l)+'</div>'):'';
 }
-function xferSettings(){
-  var x=X(), sy=D.sync||{};
-  var h='<div class="card col" style="gap:10px"><h2>التحويل من التطبيق ومن الآيفون</h2>'+
-    '<span class="small mute" style="line-height:1.7">«محافظي» بيطلب كود التحويل <bdi dir="ltr" class="num">'+esc(x.code).replace('{n}','الرقم').replace('{a}','المبلغ')+'</bdi> على خط فودافون كاش، ويكتب الرقم السري في شاشة فودافون بنفسه، ويقولك فودافون ردت بإيه. تحوّل من هنا أو من الآيفون.</span>'+xferSteps();
-  if (!sy.on) h+='<span class="small" style="line-height:1.7">3. علشان تحوّل من الآيفون: اعمل لينك في «شوفه من موبايل تاني» الأول.</span>';
+function holdNote(){
+  return '🔒 '+(X().lkBad?'رقم قفل الأندرويد المحفوظ اتمسح (اتكتب والأندرويد فضل مقفول)':'الأندرويد عليه قفل بباسورد ومفيش رقم قفل محفوظ فيه')+
+    ': التحويل هيكمل أول ما يتفتح. (على الأندرويد: الإعدادات ← التحويل ← «افتح قفل الشاشة لوحده»)';
+}
+function secXf(){
+  var x=X(), sy=D.sync||{}, n=xNeed();
+  var h=n?alertBox(n):'<div class="alert good"><b>✓ جاهز للتحويل</b></div>';
+  if (!sy.on) h+='<div class="card col" style="gap:10px"><h2>التحويل من الآيفون</h2><span class="small mute" style="line-height:1.7">اعمل لينك للآيفون الأول، وبعدها تقدر تحوّل منه.</span><button class="btn ghost" data-act="sec" data-s="iph">اعمل لينك</button></div>';
   else {
-    h+='<label class="switch"><span style="font-size:15px">3. اسمح بالتحويل والرسايل من الآيفون</span><input type="checkbox" id="s_xrm"'+(x.remote?' checked':'')+'></label>'+
-      '<span class="xs mute" style="line-height:1.6">الطلب بيتقفل على الآيفون بنفس باسورد اللينك قبل ما يطلع، والسيرفر ميقدرش يقراه ولا يعمل طلب من عنده. يعني اللي يقدر يحوّل هو اللي معاه اللينك والباسورد والرقم السري بتاع المحفظة. الطلب اللي يتأخر أكتر من 10 دقايق مبيتنفذش.</span>';
-    if (x.remote) h+=(smsOn()?'<span class="xs" style="color:var(--in);font-weight:600;line-height:1.6">✓ «محافظي» تطبيق الرسايل: الآيفون بيصحّي الموبايل ده برسالة والتحويل بيتم حتى والشاشة مقفولة.</span>':
-      '<div class="alert mid"><b>4. خلّي «محافظي» تطبيق الرسايل</b><span style="line-height:1.7">الموبايل ده بيجمّد «محافظي» والشاشة مطفية، فطلب الآيفون مش هيتنفذ غير لما تفتحه. لما «محافظي» يبقى تطبيق الرسايل، الآيفون بيصحّيه برسالة ويحوّل على طول.</span><button class="btn main" data-act="fixhold">إزاي</button></div>');
-    if (x.remote && !VIEW) h+=quietBox(x)+lockBox(x);
+    h+='<div class="card col" style="gap:6px"><label class="switch"><span style="font-size:15px">اسمح بالتحويل والرسايل من الآيفون</span><input type="checkbox" id="s_xrm"'+(x.remote?' checked':'')+'></label>'+
+      '<span class="xs mute" style="line-height:1.6">اللي يقدر يحوّل هو اللي معاه اللينك والباسورد والرقم السري بتاع المحفظة. الطلب بيتقفل على الآيفون قبل ما يطلع، والسيرفر ميقدرش يقراه ولا يعمل طلب من عنده، ولو اتأخر أكتر من 10 دقايق مبيتنفذش.</span></div>';
+    if (x.remote && !smsOn()) h+='<div class="alert mid"><b>خلّي «محافظي» تطبيق الرسايل</b><span class="small" style="line-height:1.7">الموبايل ده بيجمّد «محافظي» والشاشة مطفية، فطلب الآيفون مش هيتنفذ غير لما تفتحه. لما «محافظي» يبقى تطبيق الرسايل، الآيفون بيصحّيه برسالة ويحوّل على طول.</span><button class="btn main" data-act="fixhold">إزاي</button></div>';
+    if (x.remote) h+=lockBox(x)+quietBox(x);
   }
-  h+='<button class="btn ghost" data-act="xfer">جرّب تحويل</button>'+
-    '<details class="old"><summary>كود التحويل</summary><div class="col" style="gap:8px;margin-top:8px"><span class="xs mute" style="line-height:1.6">{n} مكان الرقم و{a} مكان المبلغ. غيّره بس لو فودافون غيّرت الكود.</span>'+
+  return h+'<button class="btn ghost" data-act="xfer">جرّب تحويل</button>'+
+    fold('xcode','كود التحويل','<div class="col" style="gap:8px;margin-top:8px"><span class="xs mute" style="line-height:1.6">«محافظي» بيطلب الكود ده على خط فودافون كاش، ويكتب الرقم السري في شاشة فودافون بنفسه، ويقولك ردت بإيه. {n} مكان الرقم و{a} مكان المبلغ. غيّره بس لو فودافون غيّرت الكود.</span>'+
     '<input type="text" id="s_xcode" dir="ltr" class="num" style="border:1px solid var(--line2);border-radius:10px;min-height:48px;padding:0 12px;font-size:17px;background:#fff" value="'+esc(x.code)+'">'+
-    '<div class="grid2"><button class="btn ghost" data-act="xcode">احفظ</button><button class="btn ghost" data-act="xcodedef">رجّع العادي</button></div></div></details>';
-  return h+'</div>';
-}
-// the transfer with no screen when the Android is locked with a password (Vodafone's screen stays behind the lock)
-function quietBox(x){
-  var h='<div class="col" style="gap:8px;line-height:1.7;border-top:1px solid var(--line2);padding-top:10px">'+
-    '<label class="switch"><span style="font-size:15px">5. حوّل والأندرويد مقفول (من غير شاشة)</span><input type="checkbox" id="s_xq"'+(x.xqOn!==false?' checked':'')+'></label>';
-  if (!x.sec) return h+'<span class="xs mute">الموبايل ده مفيهوش قفل بباسورد، فالتحويل بيتم بشاشة فودافون العادية.</span></div>';
-  h+='<span class="xs mute" style="line-height:1.6">والأندرويد مقفول بباسورد، شاشة فودافون مبتظهرش. فـ«محافظي» بيكلّم فودافون في الخلفية من غير أي شاشة ومن غير ما يفتح القفل: بيطلب الكود، ويقرا ردها، ويبعت الرقم السري. الباسورد بتاع الموبايل بيفضل زي ما هو.</span>';
-  if (x.xqOn===false) return h+'</div>';
-  if (x.xqReady===false) return h+'<div class="alert mid"><b>الموبايل ده مش سامح بالطريقة دي</b><span style="line-height:1.7">«محافظي» مقدرش يوصل لخدمة الهاتف في الخلفية'+(x.xqErr?' ('+esc(x.xqErr)+')':'')+'، فالتحويل والأندرويد مقفول هيستنى يتفتح.</span></div></div>';
-  if (x.xq==='ok') h+='<span class="xs" style="color:var(--in);font-weight:600">✓ اتجربت على الموبايل ده وفودافون قبلتها.</span>';
-  else if (x.xq==='bad') h+='<div class="alert mid"><b>فودافون مقبلتهاش على الموبايل ده</b><span style="line-height:1.7">'+esc(x.xqWhy||'')+'</span><span class="xs">لو عايز تجرّبها تاني: اقفل المفتاح وافتحه.</span></div>';
-  else h+='<span class="xs" style="color:var(--day);font-weight:600;line-height:1.6">لسه هتتجرب أول تحويل والأندرويد مقفول. قبل الرقم السري بيتأكد إن فودافون بتقبل الرد بالطريقة دي، ولو مقبلتش بيستنى الموبايل يتفتح زي الأول.</span>';
-  return h+'</div>';
+    '<div class="grid2"><button class="btn ghost" data-act="xcode">احفظ</button><button class="btn ghost" data-act="xcodedef">رجّع العادي</button></div></div>');
 }
 // the phone's own lock PIN: typed on the lock screen for a transfer from the iPhone (Vodafone's screen doesn't show over the lock)
 function lockBox(x){
-  var h='<div class="col" style="gap:8px;line-height:1.7;border-top:1px solid var(--line2);padding-top:10px"><b>6. أو: افتح قفل الشاشة لوحده</b>';
+  var h='<div class="card col" style="gap:8px;line-height:1.7"><h2>افتح قفل الشاشة لوحده</h2>';
   if (!x.sec) return h+'<span class="xs mute">الموبايل ده مفيهوش قفل بباسورد، فمش محتاج.</span></div>';
-  if (x.lk==='on') return h+'<span class="xs" style="color:var(--in);font-weight:600">✓ لما طلب ييجي من الآيفون والأندرويد مقفول، «محافظي» بينوّر الشاشة ويكتب رقم قفل الشاشة لوحده ويحوّل، وبعدها بيقفل الأندرويد تاني.</span>'+
-    '<span class="xs mute">لو غيّرت رقم قفل الشاشة، احفظ الجديد هنا.</span><button class="btn ghost" data-act="lkoff">شيل رقم القفل</button></div>';
-  if (x.lk==='bad') h+='<div class="alert mid"><b>رقم القفل المحفوظ طلع غلط</b><span style="line-height:1.7">اتكتب والأندرويد فضل مقفول، فاتمسح علشان ميتكتبش تاني. لو غيّرت رقم قفل الشاشة، احفظ الجديد.</span></div>';
-  return h+'<span class="xs mute" style="line-height:1.6">والأندرويد مقفول بباسورد، شاشة فودافون مبتظهرش لحد ما يتفتح. اكتب هنا الـ PIN أو الباسورد بتاع <b>قفل شاشة الأندرويد</b> (مش الرقم السري بتاع المحفظة)، و«التحويل التلقائي» هيكتبه على شاشة القفل وقت تحويل جاي من الآيفون بس (الشاشة بتنوّر لوحدها ثواني)، وبعد التحويل بيقفل الأندرويد تاني على طول. بيتحفظ مقفول جوه الموبايل ده بس، ومبيروحش للآيفون ولا للسيرفر. لو قفلك رسمة '+en('Pattern')+' مش هينفع.</span>'+
+  if (x.lk==='on') return h+'<span class="small" style="color:var(--in);font-weight:600">✓ لما طلب ييجي من الآيفون والأندرويد مقفول، «محافظي» بينوّر الشاشة ويكتب رقم القفل ويحوّل، وبعدها بيقفل الأندرويد تاني.</span>'+
+    '<span class="xs mute">لو غيّرت رقم قفل الشاشة: شيل القديم واحفظ الجديد.</span><button class="btn ghost" data-act="lkoff">شيل رقم القفل</button></div>';
+  if (x.lk==='bad') h+='<div class="alert mid"><b>رقم القفل المحفوظ اتمسح</b><span class="small" style="line-height:1.7">اتكتب والأندرويد فضل مقفول، فاتمسح علشان ميتكتبش غلط تاني. اكتبه هنا من جديد.</span></div>';
+  return h+'<span class="xs mute" style="line-height:1.6">والأندرويد مقفول بباسورد، شاشة فودافون مبتظهرش لحد ما يتفتح. اكتب هنا الـ PIN أو الباسورد بتاع <b>قفل شاشة الأندرويد</b> (مش الرقم السري بتاع المحفظة)، و«محافظي» هيكتبه وقت تحويل جاي من الآيفون بس، وبعد التحويل بيقفل الأندرويد تاني. بيتحفظ مقفول جوه الموبايل ده بس، ومبيروحش للآيفون ولا للسيرفر. لو قفلك رسمة '+en('Pattern')+' مش هينفع.</span>'+
     '<input type="text" id="s_lk" dir="ltr" class="num" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="رقم قفل الشاشة" style="-webkit-text-security:disc;border:1px solid var(--line2);border-radius:10px;min-height:48px;padding:0 12px;font-size:17px;background:#fff">'+
     '<button class="btn ghost" data-act="lkset">احفظ رقم القفل</button></div>';
+}
+// the transfer with no screen when the Android is locked with a password (Vodafone's screen stays behind the lock)
+function quietBox(x){
+  if (!x.sec) return '';
+  var h='<div class="card col" style="gap:6px;line-height:1.7"><label class="switch"><span style="font-size:15px">حوّل والأندرويد مقفول (من غير شاشة)</span><input type="checkbox" id="s_xq"'+(x.xqOn!==false?' checked':'')+'></label>'+
+    '<span class="xs mute" style="line-height:1.6">«محافظي» بيكلّم فودافون في الخلفية من غير ما يفتح القفل: بيطلب الكود، ويقرا ردها، ويبعت الرقم السري.</span>';
+  if (x.xqOn===false) return h+'</div>';
+  if (x.xqReady===false) h+='<span class="xs" style="color:var(--day);font-weight:600;line-height:1.6">الموبايل ده مش سامح بالطريقة دي'+(x.xqErr?' ('+esc(x.xqErr)+')':'')+'، فالتحويل والأندرويد مقفول هيستنى يتفتح.</span>';
+  else if (x.xq==='ok') h+='<span class="xs" style="color:var(--in);font-weight:600">✓ اتجربت على الموبايل ده وفودافون قبلتها.</span>';
+  else if (x.xq==='bad') h+='<span class="xs" style="color:var(--day);font-weight:600;line-height:1.6">فودافون مقبلتهاش على الموبايل ده'+(x.xqWhy?': '+esc(x.xqWhy):'')+'. لو عايز تجرّبها تاني: اقفل المفتاح وافتحه.</span>';
+  else h+='<span class="xs" style="color:var(--day);font-weight:600;line-height:1.6">لسه هتتجرب أول تحويل والأندرويد مقفول. ولو فودافون مقبلتهاش بيستنى الموبايل يتفتح زي الأول.</span>';
+  return h+'</div>';
 }
 function xferAcc(){
   var a=X().accounts||[]; if (!a.length) return null;
@@ -1012,9 +1214,10 @@ function xferSheet(){
     h+=(live==='1'?'<span class="xs" style="color:var(--in);font-weight:600">✓ الأندرويد متصل دلوقتي</span>':
       live==='0'?(X().smsApp?'<span class="xs mute" style="line-height:1.6">الأندرويد شاشته مطفية غالباً: بعد ما تبعت هتبعتله رسالة صغيرة تصحّيه.</span>':
         '<span class="xs" style="color:var(--day);font-weight:600;line-height:1.6">⚠️ الأندرويد مش متصل دلوقتي، والطلب هيستنى لحد ما يتفتح (10 دقايق بالكتير).</span>'):'');
-    if (x.hold) h+='<span class="xs" style="color:var(--day);font-weight:600;line-height:1.6">🔒 الأندرويد عليه قفل بباسورد ومفيش رقم قفل محفوظ فيه: التحويل هيكمل أول ما يتفتح. (على الأندرويد: الإعدادات ← «افتح قفل الشاشة لوحده»)</span>';
-    if (!x.ready) h+='<div class="alert mid"><b>الأندرويد لسه محتاج إعداد</b><span style="line-height:1.7">على الأندرويد: الإعدادات ← «التحويل من التطبيق ومن الآيفون»، واسمح بالمكالمات وشغّل «التحويل التلقائي».</span></div>';
-  } else if (!x.ready) h+='<div class="alert mid"><b>قبل أول تحويل</b>'+xferSteps()+'</div>';
+    var nv=xNeedV();
+    if (nv) h+=alertBox(nv);
+    else if (x.hold) h+='<span class="xs" style="color:var(--day);font-weight:600;line-height:1.6">'+holdNote()+'</span>';
+  } else if (!x.ready) { var an=xNeed(); an.no=''; h+=alertBox(an); }
   // step 2: what goes out, big, and the PIN on the same big keypad (no iPhone keyboard anywhere)
   if (S.xfAsk) {
     var who=xferWho(f.to);
@@ -1251,12 +1454,6 @@ function smsTabs(act){
       (l.unread?'<span class="cnt num">'+(l.unread>99?'99+':l.unread)+'</span>':'')+'</button>';
   }).join('')+'</div>';
 }
-function smsHomeCard(){
-  var ls=smsLines(), un=VIEW?ls.reduce(function(a,l){return a+(l.unread||0)},0):((D.smsApp&&D.smsApp.unread)||0);
-  return '<div class="card col" style="gap:10px"><div class="row"><h2>💬 الرسايل</h2>'+
-    (ls.length<2?'<button class="pill" data-act="sms">'+(un?un+' جديدة · ':'')+'افتح</button>':(un?'<span class="xs" style="color:var(--blue);font-weight:700">'+un+' جديدة</span>':''))+'</div>'+
-    smsTabs('smsline')+'</div>';
-}
 function smsPickTab(){
   var ls=smsLines(); if (!ls.length) { S.smsSub=null; return; }
   if (ls.some(function(l){return l.sub===S.smsSub})) return;
@@ -1339,7 +1536,7 @@ function smsScreen(){
   if (VIEW) { SMS.threads=viewThreads(); SMS.lines=(D.sms&&D.sms.lines)||[]; }
   smsPickTab();
   var ls=smsLines();
-  var h='<div class="wrap"><button class="back" data-act="back">→ رجوع</button><div class="row"><h1>الرسايل</h1>'+(smsCanSend()?'<button class="pill" data-act="newchat">رسالة جديدة</button>':'')+'</div>'+
+  var h='<div class="wrap"><div class="row" style="min-height:40px"><h1>الرسايل</h1>'+(smsCanSend()?'<button class="pill" data-act="newchat">رسالة جديدة</button>':'')+'</div>'+
     (!VIEW&&D.smsApp&&D.smsApp.ch>=0&&D.smsApp.ch<4?'<div class="minibat"><span>إشعارات الرسايل صامتة أو مقفولة، فمفيش صوت ولا إشعار مع الرسايل</span><button data-act="smsnotif">شغّلها</button></div>':'')+
     smsTabs('smstab');
   if (!SMS.threads) return h+'<div class="empty">لحظة…</div></div>';
@@ -1404,7 +1601,7 @@ function simRow(){
     return '<button class="chip'+(x===S.sendSub?' on':'')+'" style="min-height:34px;padding:4px 12px;font-size:13px" data-act="sim" data-sub="'+x+'">'+esc(lineName(x))+'</button>'; }).join('')+'</div>';
 }
 function composeBar(){
-  if (!smsCanSend()) return '<div class="compose"><div class="in3 xs mute" style="justify-content:center;min-height:40px;align-items:center;text-align:center;line-height:1.6">علشان ترد من هنا: على الأندرويد شغّل «اسمح بالتحويل والرسايل من الآيفون»</div></div>';
+  if (!smsCanSend()) return '<div class="compose"><div class="in3 xs mute" style="justify-content:center;min-height:40px;align-items:center;text-align:center;line-height:1.6">علشان ترد من هنا: على الأندرويد الإعدادات ← التحويل ← «اسمح بالتحويل والرسايل من الآيفون»</div></div>';
   var a=(SMS.chat&&SMS.chat.addr)||S.chatAddr||'';
   if (a && !canReply(a)) return '<div class="compose"><div class="in3 xs mute" style="justify-content:center;min-height:40px;align-items:center">مينفعش ترد على الاسم ده، هو بيبعت بس</div></div>';
   return '<div class="compose" id="compose">'+simRow()+'<div class="in3"><textarea id="smsText" rows="1" placeholder="اكتب رسالة" dir="auto" aria-label="الرسالة">'+esc(S.draft||'')+'</textarea>'+
@@ -1500,13 +1697,15 @@ document.addEventListener('click', function(e){
     case 'powersave': if (B.openPowerSaving) B.openPowerSaving(); break;
     case 'fixhold': openSheet('<h2>علشان التحويل يوصل في نفس اللحظة</h2>'+holdSteps()); break;
     case 'smsapp': if (B.askSmsApp) B.askSmsApp(); break;
-    case 'noteacc': S.noteTried=true; if (B.openNoteAccess) B.openNoteAccess(); break;
+    case 'noteacc': S.noteTried=true; drawnAt=0; if (B.openNoteAccess) B.openNoteAccess(); break;
     case 'callperm': if (B.askCallPerm) B.askCallPerm(); break;
-    case 'accset': S.accTried=true; if (B.openAccessibility) B.openAccessibility(); break;
+    case 'accset': S.accTried=true; drawnAt=0; if (B.openAccessibility) B.openAccessibility(); break;
+    case 'accno': if (B.accDismiss) B.accDismiss(); toast('تمام. لو احتجته هتلاقيه في الإعدادات ← التحويل'); break;
+    case 'how': howSheet(el.dataset.k); break;
     case 'xfer':
       S.xfAsk=false; PIN=''; S.xfF=null;
-      // from a wallet's screen, or with one wallet picked on the home screen: that wallet's line
-      var pre=el.dataset.w || (S.screen==='home' && S.filter!=='all' ? S.filter : '');
+      // from a wallet's screen: that wallet's line; else the last one used, or the one that can send the most now (xferAcc)
+      var pre=el.dataset.w || '';
       if (!(X().accounts||[]).some(function(n){return n.w===pre})) pre=S.xf&&S.xf.w;
       S.xf=pre?{w:pre}:null; xferSheet(); break;
     case 'closesheet': closeSheet(); break;
@@ -1551,8 +1750,6 @@ document.addEventListener('click', function(e){
     case 'lkoff': if (B.setLockPin) B.setLockPin(''); toast('اتشال، والأندرويد لازم يتفتح بإيدك وقت التحويل'); break;
     case 'appinfo': if (B.openAppInfo) B.openAppInfo(); break;
     case 'defapps': if (B.openDefaultApps) B.openDefaultApps(); break;
-    case 'sms': closeSheet(); SMS.threads=null; go('sms'); loadThreads(); break;
-    case 'smsline': S.smsSub=+el.dataset.sub; SMS.threads=null; go('sms'); loadThreads(); break;
     case 'smstab': S.smsSub=+el.dataset.sub; S.sendSub=S.smsSub; render(); break;
     case 'smskind': S.smsKind=el.dataset.k; render(); break;
     case 'smsnotif': if (B.openSmsNotif) B.openSmsNotif(); break;
@@ -1571,18 +1768,21 @@ document.addEventListener('click', function(e){
       if (fm) { if (B.deleteSms) B.deleteSms(String(fm.id)); var ta=document.getElementById('smsText'); if (ta) ta.value=fm.body; SMS.chat.msgs=SMS.chat.msgs.filter(function(x){return x!==fm}); sendSms(); }
       break;
     case 'notif': if (B.openNotif) B.openNotif(); break;
-    case 'settings': go('settings'); break;
+    case 'tab': closeSheet(); tab(el.dataset.t); break;
+    case 'sec': closeSheet(); go('sec',{sec:el.dataset.s}); break;
+    case 'more': S.more=(S.more||PAGE)+60; var my=window.scrollY; render(); window.scrollTo(0,my); break;
+    case 'xls': xlsSheet(); break;
     case 'relay': closeSheet(); go('relay'); break;
     case 'calllog': if (B.askCallLog) B.askCallLog(); break;
     case 'back': back(); break;
     case 'totop': window.scrollTo({top:0,behavior:'smooth'}); break;
-    case 'wallet': S.filter = S.filter===el.dataset.w?'all':el.dataset.w; render(); break;
-    case 'filter': S.filter=el.dataset.f; render(); break;
+    case 'filter': S.filter=el.dataset.f; S.more=0; render(); break;
+    case 'wtx': S.filter=el.dataset.w; S.month=D.months[0]; S.q=''; tab('txs'); break;
     case 'limits': go('limits',{wallet:el.dataset.w}); break;
     case 'unknown': go('unknown'); break;
     case 'tx': txSheet(el.dataset.id); break;
     case 'person': closeSheet(); go('person',{phone:el.dataset.p, personAll:true}); break;
-    case 'pall': S.personAll=el.dataset.v==='1'; render(); break;
+    case 'pall': S.personAll=el.dataset.v==='1'; S.more=0; render(); break;
     case 'rename': renameSheet(); break;
     case 'accname': accNameSheet(); break;
     case 'acclim': accLimSheet(el.dataset.w); break;
@@ -1596,7 +1796,7 @@ document.addEventListener('click', function(e){
       if (!Object.keys(m).length) { toast('اختار محفظة واحدة على الأقل'); break; }
       S.editLines=false; B.setLines(JSON.stringify(m)); toast('اتحفظ'); break;
     case 'autolines': S.editLines=false; B.setLines('null'); toast('رجع يعرفها لوحده'); break;
-    case 'export': B.exportMonth(document.getElementById('ex_m').value, document.getElementById('ex_w').value); break;
+    case 'export': var em=document.getElementById('ex_m').value, ew=document.getElementById('ex_w').value; closeSheet(); B.exportMonth(em, ew); break;
     case 'saveacc': B.setAccountName(S.wallet, document.getElementById('an').value.trim()); closeSheet(); toast('اتحفظ'); break;
     case 'savename': B.setName(S.phone, document.getElementById('nm').value.trim()); closeSheet(); toast('اتحفظ'); break;
     case 'settype':
@@ -1620,7 +1820,7 @@ document.addEventListener('click', function(e){
 var topShown=false, obs=null;
 function fillTopbar(){
   var t=document.getElementById('topbar');
-  if (!D || S.screen!=='home' || !D.permission) { t.innerHTML=''; setTop(false); return; }
+  if (!D || (S.screen!=='home' && S.screen!=='txs') || !D.permission) { t.innerHTML=''; setTop(false); return; }
   t.innerHTML='<div class="in2">'+D.now.map(function(n){
     return '<button class="t" data-act="totop"><span class="xs mute">'+esc(n.label)+'</span>'+(n.balance!=null?'<b class="num" style="text-align:right">'+fmt2(n.balance)+'</b>':'<b style="color:#8A8F95">—</b>')+'</button>';
   }).join('')+'</div>';
@@ -1628,7 +1828,7 @@ function fillTopbar(){
 function setTop(on){ if(on===topShown) return; topShown=on; document.getElementById('topbar').classList.toggle('show',on); }
 function watchCards(){
   if (obs) { obs.disconnect(); obs=null; }
-  var w=document.getElementById('wallets');
+  var w=document.getElementById('wallets')||document.getElementById('sum');
   if (!w) { setTop(false); return; }
   if ('IntersectionObserver' in window) {
     obs=new IntersectionObserver(function(es){ var e=es[es.length-1]; setTop(!e.isIntersecting && e.boundingClientRect.top<0); }, {threshold:0});
@@ -1646,7 +1846,7 @@ document.addEventListener('change', function(e){
     return;
   }
 });
-document.addEventListener('change', function(e){ if(e.target.id==='month'){ S.month=e.target.value; render(); } if(e.target.id==='rc_hide'){ RC.hide=e.target.checked; RC.url=null; receiptSheet(RC.id); return; } if(e.target.id==='s_xq'){ if (B.setQuiet) B.setQuiet(e.target.checked); toast(e.target.checked?'التحويل والأندرويد مقفول اشتغل':'اتقفل، والتحويل هيستنى الأندرويد يتفتح'); } if(e.target.id==='s_xrm'){ if (B.setXferRemote) B.setXferRemote(e.target.checked); toast(e.target.checked?'التحويل من الآيفون اشتغل':'التحويل من الآيفون اتقفل'); } if(e.target.id==='s_txn'){ B.setTxNotify(e.target.checked); toast(e.target.checked?'هيجيلك إشعار مع كل عملية':'الإشعارات دي اتقفلت'); } });
+document.addEventListener('change', function(e){ if(e.target.id==='month'){ S.month=e.target.value; S.more=0; render(); } if(e.target.id==='rc_hide'){ RC.hide=e.target.checked; RC.url=null; receiptSheet(RC.id); return; } if(e.target.id==='s_xq'){ if (B.setQuiet) B.setQuiet(e.target.checked); toast(e.target.checked?'التحويل والأندرويد مقفول اشتغل':'اتقفل، والتحويل هيستنى الأندرويد يتفتح'); } if(e.target.id==='s_xrm'){ if (B.setXferRemote) B.setXferRemote(e.target.checked); toast(e.target.checked?'التحويل من الآيفون اشتغل':'التحويل من الآيفون اتقفل'); } if(e.target.id==='s_txn'){ B.setTxNotify(e.target.checked); toast(e.target.checked?'هيجيلك إشعار مع كل عملية':'الإشعارات دي اتقفلت'); } });
 var qT;
 var XDEL={t:null, i:null, at:0};
 function xDelStop(){ clearTimeout(XDEL.t); clearInterval(XDEL.i); XDEL.t=XDEL.i=null; }
@@ -1662,31 +1862,41 @@ document.addEventListener('input', function(e){
   if(e.target.id==='smsTo'){ S.toDraft=e.target.value; return; }
   if(e.target.id==='xf_bookin'){ var bn=xMobile(e.target.value); if (bn) { xferRead(); S.xf.to=bn; S.xfF='a'; e.target.blur(); var bx=document.getElementById('xf_book'); if (bx) bx.remove(); xferBoxes(); } return; }
   if(e.target.id!=='q') return;
-  S.q=e.target.value; clearTimeout(qT);
-  qT=setTimeout(function(){ var l=document.getElementById('list'); if(l) l.innerHTML=txList(filteredTx()); },120);
+  S.q=e.target.value; S.more=0; clearTimeout(qT);
+  qT=setTimeout(function(){ var l=document.getElementById('list'); if(l) l.innerHTML=txsList(); },120);
+});
+/* what's opened stays open when the screen is drawn again */
+document.addEventListener('toggle', function(e){ var k=e.target.getAttribute && e.target.getAttribute('data-d'); if (k) S.open[k]=e.target.open; }, true);
+/* the places at the bottom step aside for the keyboard */
+var fullH=window.innerHeight;
+function isTyping(el){ return !!el && (el.tagName==='TEXTAREA' || (el.tagName==='INPUT' && !/checkbox|radio/.test(el.type))); }
+document.addEventListener('focusin', function(e){ if (isTyping(e.target)) document.body.classList.add('typing'); });
+document.addEventListener('focusout', function(){ setTimeout(function(){ if (!isTyping(document.activeElement)) document.body.classList.remove('typing'); }, 80); });
+window.addEventListener('resize', function(){   // the Android's back button hides the keyboard without leaving the box
+  var before=fullH; fullH=Math.max(fullH, window.innerHeight);
+  if (window.innerHeight>=before-80) document.body.classList.remove('typing'); else if (isTyping(document.activeElement)) document.body.classList.add('typing');
 });
 
 /* ---------- entry points used by the phone ---------- */
+var lastJson='', drawnAt=0;
 function applyData(json){
+  var wasReady=D?!!X().ready:null;
   try { D=JSON.parse(json); } catch(e){ return; }
+  lastJson=json;
   vApplyRead(true);
   if (!S.month || D.months.indexOf(S.month)<0) S.month=D.months[0];
   if (S.filter!=='all' && !D.now.some(function(n){return n.w===S.filter})) S.filter='all';
-  // on opening, show the wallet that can send the most right now (by its limits)
-  if (!S.picked) {
-    var ws=D.now.filter(function(n){return n.hasData});
-    if (ws.length>1) {
-      var best=ws.reduce(function(b,n){ var r=Math.min(n.sendLeftMonth,n.sendLeftDay), rb=Math.min(b.sendLeftMonth,b.sendLeftDay); return r>rb?n:b; });
-      S.filter=best.w;
-    }
-    if (ws.length) S.picked=true;
-  }
   if (S.screen==='limits' && !nowOf(S.wallet)) { S.screen='home'; S.stack=[]; }
   if (S.screen==='person' && !D.txs.some(function(t){return t.phone===S.phone})) { S.screen='home'; S.stack=[]; }
   // don't redraw under an open sheet or while typing; it would close it / lose the text
   var ae = document.activeElement;
   var typing = ae && (/SELECT|TEXTAREA/.test(ae.tagName) || (ae.tagName==='INPUT' && !/checkbox|radio/.test(ae.type)));   // a switch isn't typing
-  if (document.getElementById('sheet').classList.contains('open') || typing) { pending=true; return; }
+  if (document.getElementById('sheet').classList.contains('open') || typing) {
+    pending=true;
+    // the switch was turned on from the transfer's own sheet: its alert goes at once (what was typed stays)
+    if (wasReady===false && X().ready && document.getElementById('xf_tov')) xferSheet();
+    return;
+  }
   var y=window.scrollY; render(); window.scrollTo(0,y);
 }
 var pending=false;
@@ -1696,7 +1906,7 @@ window.App = {
     S.smsFail=!ok;
     if (ok) { closeSheet(); toast('✓ «محافظي» بقى تطبيق الرسايل'); }
     else if (document.getElementById('sheet').classList.contains('open')) { openSheet(holdSteps()); setTimeout(function(){ var s=document.getElementById('sheet'); s.scrollTo(0, s.scrollHeight); }, 250); }
-    else if (S.screen==='settings') render();
+    else if (S.screen==='settings' || S.screen==='sec') render();
   },
   openChat: function(j){
     var c=JSON.parse(j); SMS.chat=null; S.draft=c.body||'';
@@ -1722,7 +1932,7 @@ window.App = {
     if (VIEW && id && S.xf) S.xfSent={id:id, to:S.xf.to, a:+S.xf.a, st:'sent', from:'iphone', at:Date.now(), msg:''};
     S.xf={w:S.xf&&S.xf.w}; S.xfAsk=false; closeSheet();
     toast(VIEW?'اتبعت للأندرويد ✓':'بيطلب الكود…');
-    if (S.screen==='home') { var y=window.scrollY; render(); window.scrollTo(0,y); }
+    if (S.screen==='home' || S.screen==='txs') { var y=window.scrollY; render(); window.scrollTo(0,y); }
     if (VIEW && X().smsApp && !(B.live && B.live()==='1')) setTimeout(function(){ wakeSheet(); }, 300);
   },
   onSendPerm: function(ok){ toast(ok?'دلوقتي تقدر تبعت، دوس «ابعت» تاني':'من غير الإذن ده مينفعش يبعت رسايل'); },
@@ -1742,12 +1952,16 @@ window.App = {
     else if (S.screen==='chat') B.loadChat(S.chatId||'', S.chatAddr||'', chatLine());
     else App.reload();
   },
-  setData: function(json){ applyData(json); },
+  setData: function(json){
+    // the same account again (it's asked for often): nothing to draw, but the "2 minutes ago" texts once a minute
+    if (json===lastJson && Date.now()-drawnAt<60000) return;
+    applyData(json);
+  },
   back: back,
   // for view.html (the iPhone): its own sheets, and a redraw when something only it knows changed
   sheet: function(html){ openSheet(html); },
   closeSheet: function(){ closeSheet(); },
-  redraw: function(){ if (S.screen==='home') { var y=window.scrollY; render(); window.scrollTo(0,y); } },
+  redraw: function(){ if (D && (S.screen==='home' || S.screen==='dev')) { var y=window.scrollY; render(); window.scrollTo(0,y); } },
   onUpdate: function(j){
     var u=JSON.parse(j); D.update=u; render();
     toast(u.available?'فيه تحديث جديد':(u.error?'مقدرتش أشوف، اتأكد من النت':'عندك آخر نسخة ✓'));

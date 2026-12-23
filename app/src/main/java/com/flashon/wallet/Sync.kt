@@ -9,6 +9,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.GZIPOutputStream
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
@@ -69,7 +72,7 @@ object Sync {
         store.putStr("sync_sub", proofOf(key))
         store.putStr("sync_hash", "")
         store.putStr("sync_key", b64(key))
-        pushNow(ctx, store, force = true)
+        if (!pushNow(ctx, store, force = true)) again(ctx.applicationContext)
     }
 
     /** Turns sharing off and wipes everything on the server. Blocking. */
@@ -80,15 +83,15 @@ object Sync {
         store.putLong("sync_ok", 0)
     }
 
-    private fun send(method: String, path: String, store: Store, body: ByteArray?, extra: Map<String, String> = emptyMap(), type: String = "application/octet-stream"): Int =
-        call(method, path, store, body, extra, read = false, type = type).first
+    private fun send(method: String, path: String, store: Store, body: ByteArray?, extra: Map<String, String> = emptyMap(), type: String = "application/octet-stream", wait: Int = 15_000): Int =
+        call(method, path, store, body, extra, read = false, type = type, wait = wait).first
 
     /** One request to the server as this phone (its upload token). Returns the code and, if [read], the answer. Blocking. */
-    fun call(method: String, path: String, store: Store, body: ByteArray? = null, extra: Map<String, String> = emptyMap(), read: Boolean = true, type: String = "application/octet-stream"): Pair<Int, String> {
+    fun call(method: String, path: String, store: Store, body: ByteArray? = null, extra: Map<String, String> = emptyMap(), read: Boolean = true, type: String = "application/octet-stream", wait: Int = 15_000): Pair<Int, String> {
         val c = URL(HOST + path).openConnection() as HttpURLConnection
         for ((k, v) in extra) c.setRequestProperty(k, v)
         c.requestMethod = method
-        c.connectTimeout = 10000; c.readTimeout = 15000
+        c.connectTimeout = 10_000; c.readTimeout = wait
         c.setRequestProperty("Authorization", "Bearer " + (store.getStr("sync_tok") ?: ""))
         store.getStr("sync_sub")?.let { c.setRequestProperty("X-Sub", it) }
         if (body != null) {
@@ -157,7 +160,7 @@ object Sync {
             Freeze.diag(Store(ctx)) + Freeze.notesDiag(ctx) +
             ";def=" + (if (SmsApp.isDefault(ctx)) 1 else 0) + ";smsch=" + SmsApp.channelLevel(ctx) + ";sl=" + smsc + ";se=" + (Store(ctx).getStr("sms_last") ?: "") +
             ";nl=" + (if (NoteListener.granted(ctx)) 1 else 0) + (if (NoteListener.connected) "c" else "") +
-            ";acc=" + (if (Xfer.accOn(ctx)) 1 else 0) + ";rx=" + (if (Xfer.remoteOn(Store(ctx))) 1 else 0) + Remote.diag() +
+            ";acc=" + (when (Xfer.accState(ctx)) { "on" -> "1c"; "wait" -> "1w"; "stuck" -> "1"; else -> "0" }) + ";rx=" + (if (Xfer.remoteOn(Store(ctx))) 1 else 0) + Remote.diag() +
             (try { Relay.diag(ctx, Store(ctx)) } catch (_: Exception) { "" }) +
             (try { Tone.diag(ctx) } catch (_: Exception) { "" }) +
             ";snd=" + (if (ctx.checkSelfPermission(android.Manifest.permission.SEND_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED) 1 else 0) +
@@ -278,20 +281,59 @@ object Sync {
         return if (r.first in 200..299) try { JSONObject(r.second) } catch (_: Exception) { JSONObject() } else null
     }
 
-    /** Called after every screen rebuild; uploads only when something changed. Blocking. */
-    fun pushIfOn(ctx: Context, store: Store, screenJson: String? = null) {
-        if (!isOn(store)) return
-        pushNow(ctx, store, screenJson = screenJson)
+    // ---------- the upload ----------
+
+    /** Every upload runs here, one at a time. */
+    private val up = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "upload") }
+    private val queued = AtomicBoolean(false)
+    @Volatile private var fails = 0
+
+    /**
+     * The account changed: it goes up in the background, only if something in it is really different. One upload at a
+     * time, and however many changes come while one is on its way, a single one follows it. Never holds the caller: each
+     * change used to start its own upload, and on a slow internet they waited behind each other and the screens with them.
+     */
+    fun soon(ctx: Context) {
+        val app = ctx.applicationContext
+        val store = Store(app)
+        if (!isOn(store) || !queued.compareAndSet(false, true)) return   // the one that's waiting will see this change too
+        val gap = (MIN_GAP - (System.currentTimeMillis() - store.getLong("sync_try"))).coerceIn(0L, MIN_GAP)
+        run(app, gap)
     }
 
-    private fun pushNow(ctx: Context, store: Store, force: Boolean = false, screenJson: String? = null) = synchronized(LOCK) {
-        val id = store.getStr("sync_id") ?: return
-        if (!isOn(store)) return
+    private fun run(app: Context, delay: Long) {
+        val wl = SmsSource.awake(app, "upload", delay + 100_000L)
+        up.schedule({
+            queued.set(false)   // a change from here on needs one more
+            try {
+                if (pushNow(app, Store(app))) fails = 0 else again(app)
+            } catch (_: Throwable) {
+            } finally { try { if (wl.isHeld) wl.release() } catch (_: Exception) { } }
+        }, delay, TimeUnit.MILLISECONDS)
+    }
+
+    /** It didn't go: twice more in the next minute, then Android wakes the app for it when there's internet ([PushRetry]). */
+    private fun again(app: Context) {
+        fails++
+        PushRetry.schedule(app)
+        if (fails <= 2 && queued.compareAndSet(false, true)) run(app, 20_000L * fails)
+    }
+
+    /** The internet is back, or some minutes passed: what didn't go up goes now. */
+    fun retry(ctx: Context) { if (Store(ctx).getStr("sync_err") != null) { fails = 0; soon(ctx) } }
+
+    /** Uploads now if something changed. False = it should be tried again (no internet). Blocking. */
+    fun pushIfOn(ctx: Context, store: Store): Boolean = !isOn(store) || pushNow(ctx, store)
+
+    /** True = done (sent, or nothing new, or the server refused it for good), false = the internet let it down. */
+    private fun pushNow(ctx: Context, store: Store, force: Boolean = false): Boolean = synchronized(LOCK) {
+        val id = store.getStr("sync_id") ?: return true
+        if (!isOn(store)) return true
         try {
-            val o = JSONObject(screenJson ?: DataJson.build(ctx, store))
+            val o = JSONObject(DataJson.build(ctx, store))
             // the other phone only looks: drop what belongs to this phone alone
-            o.remove("sync"); o.remove("update"); o.remove("batteryOk"); o.remove("watch"); o.remove("notifOk"); o.remove("hold"); o.remove("notes"); o.remove("smsApp"); o.remove("listen")
-            // transfers: the iPhone needs the wallets, whether this phone is ready, and the list; not the code or the permissions
+            for (k in listOf("sync", "update", "batteryOk", "watch", "notifOk", "hold", "notes", "smsApp", "listen")) o.remove(k)
+            // transfers: the iPhone needs the wallets, whether this phone is ready (and what's missing), and the list; not the code or the permissions
             o.optJSONObject("xfer")?.let { x -> for (k in listOf("perm", "phone", "acc", "code", "def", "line", "lk", "sec")) x.remove(k) }
             // full message text, so opening a transaction there shows the SMS too
             val ids = HashSet<String>()
@@ -305,38 +347,25 @@ object Sync {
             val plain = o.toString()
 
             val hash = b64(sha(plain.toByteArray(Charsets.UTF_8)))
-            if (!force && hash == store.getStr("sync_hash")) return
-            if (!force && System.currentTimeMillis() - store.getLong("sync_try") < MIN_GAP) {
-                // too soon after the last upload: try once more a bit later
-                scheduleRetry(ctx); return
-            }
+            if (!force && hash == store.getStr("sync_hash")) { store.remove("sync_err"); return true }
             store.putLong("sync_try", System.currentTimeMillis())
 
             val wrapped = JSONObject().put("t", System.currentTimeMillis()).put("data", o).toString()
             val gz = ByteArrayOutputStream().also { bo -> GZIPOutputStream(bo).use { it.write(wrapped.toByteArray(Charsets.UTF_8)) } }.toByteArray()
-            val code = send("PUT", "/api/s/$id", store, seal(store, 1, gz), mapOf("X-Diag" to try { diagOf(ctx) } catch (_: Exception) { "" }))
+            // the answer comes only after all of it went up: on a weak network 60 KB took longer than the usual 15 seconds,
+            // and the iPhone stayed on the old account
+            val code = send("PUT", "/api/s/$id", store, seal(store, 1, gz), mapOf("X-Diag" to try { diagOf(ctx) } catch (_: Exception) { "" }), wait = 75_000)
             if (code in 200..299) {
                 store.putStr("sync_hash", hash)
                 store.putLong("sync_ok", System.currentTimeMillis())
                 store.remove("sync_err")
-            } else {
-                store.putStr("sync_err", "السيرفر رد بـ $code")
+                return true
             }
+            store.putStr("sync_err", "السيرفر رد بـ $code")
+            return code in 400..499 && code != 408 && code != 429
         } catch (e: Exception) {
             store.putStr("sync_err", "مفيش نت")
+            return false
         }
-    }
-
-    @Volatile private var retryAt = 0L
-    private fun scheduleRetry(ctx: Context) {
-        val now = System.currentTimeMillis()
-        if (retryAt > now) return
-        retryAt = now + MIN_GAP
-        val app = ctx.applicationContext
-        Thread {
-            try { Thread.sleep(MIN_GAP + 500) } catch (_: InterruptedException) { }
-            retryAt = 0
-            pushIfOn(app, Store(app))
-        }.start()
     }
 }

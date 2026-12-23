@@ -16,20 +16,25 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.LinearLayout
 import android.widget.TextView
 import com.flashon.wallet.core.Parser
 import com.flashon.wallet.core.QuietFlow
@@ -55,6 +60,10 @@ object Xfer {
     private const val CH = "xfer"
     private const val NOTE = 7100
     private const val TIMEOUT = 75_000L
+    /** While a transfer runs the screen is also read this often, in case Android's event for a new one never came. */
+    private const val LOOK_EVERY = 2_000L
+    /** How long the lock gets to open after its PIN was typed (a slow phone needs more than a moment). */
+    private const val UNLOCK_WAIT = 12_000L
     /** How long a transfer waits for a phone locked with a password to be opened, before anything is dialed. */
     private const val LOCK_WAIT = 2 * 60_000L
     /** How long a transfer from the iPhone that went through waits for Vodafone's SMS before telling it by itself. */
@@ -123,12 +132,42 @@ object Xfer {
 
     fun accComponent(ctx: Context) = ComponentName(ctx, UssdService::class.java)
 
-    /** Is «التحويل التلقائي» turned on in Android's accessibility settings. */
-    fun accOn(ctx: Context): Boolean = try {
-        val on = Settings.Secure.getInt(ctx.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
-        val list = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
-        on && list.split(':').any { ComponentName.unflattenFromString(it) == accComponent(ctx) }
+    /** Is «التحويل التلقائي» switched on in Android's accessibility settings (it may still not be running, see [accState]). */
+    private fun accListed(ctx: Context): Boolean = try {
+        (Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "")
+            .split(':').any { ComponentName.unflattenFromString(it) == accComponent(ctx) }
     } catch (_: Exception) { false }
+
+    /** Android needs a few seconds to bring the service back after the app starts. */
+    private const val ACC_GRACE = 20_000L
+
+    /**
+     * «التحويل التلقائي» right now: "on" = running, "wait" = the app just started and Android is bringing it back,
+     * "stuck" = the switch is on but it isn't running (off and on again fixes it), "off" = the switch is off.
+     */
+    fun accState(ctx: Context): String = when {
+        UssdService.on -> "on"
+        !accListed(ctx) -> "off"
+        SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime() < ACC_GRACE -> "wait"
+        else -> "stuck"
+    }
+
+    /** Running, waiting a few seconds for Android to bring it back if the app just woke up. Not from the main thread. */
+    private fun accReady(ctx: Context): Boolean {
+        if (UssdService.on) return true
+        if (Looper.myLooper() == Looper.getMainLooper()) return false
+        val until = SystemClock.elapsedRealtime() + 10_000L
+        while (accListed(ctx) && SystemClock.elapsedRealtime() < until) {
+            try { Thread.sleep(250) } catch (_: InterruptedException) { return UssdService.on }
+            if (UssdService.on) return true
+        }
+        return false
+    }
+
+    /** Why it can't type for the user, in words, with what to do about it. */
+    private fun accWhy(ctx: Context): String = if (accListed(ctx))
+        "«التحويل التلقائي» مفتوح على الأندرويد بس واقف. اقفله وافتحه تاني من إمكانية الوصول"
+    else "«التحويل التلقائي» مقفول على الأندرويد. افتحه من إمكانية الوصول (الأندرويد بيقفله لوحده لما «محافظي» يتقفل بالقوة، وده بيحصل من «إغلاق الكل» على بعض الموبايلات)"
 
     fun remoteOn(store: Store) = store.getLong("xfer_remote") == 1L
     fun template(store: Store) = store.getStr("xfer_code")?.takeIf { it.isNotBlank() } ?: Ussd.DEFAULT_VF
@@ -149,14 +188,18 @@ object Xfer {
         }
         val j = job
         val perm = callPerm(ctx) && phonePerm(ctx)
-        val acc = accOn(ctx)
+        val st = accState(ctx)
+        val acc = st == "on" || st == "wait"
         return JSONObject().put("perm", perm).put("phone", phonePerm(ctx)).put("acc", acc).put("ready", perm && acc)
+            // what exactly is missing ("" = nothing), so the screens name it instead of "needs setup"; lost = it was on before
+            .put("need", if (!perm) "perm" else if (!acc) st else "").put("lost", !acc && AccWatch.was(store))
             .put("remote", remoteOn(store)).put("code", template(store)).put("def", Ussd.DEFAULT_VF)
             .put("lk", Unlock.state(ctx)).put("sec", Unlock.secure(ctx))
             .put("xq", quietState(store)).put("xqOn", quietOn(store))
             .put("xqReady", Quiet.ready()).put("xqErr", Quiet.why).put("xqWhy", store.getStr("xq_why") ?: "")
             // for the iPhone: a locked Android waits to be opened
             .put("hold", Unlock.secure(ctx) && !Unlock.has(ctx) && !(quietOn(store) && quietState(store) != "bad"))
+            .put("lkBad", Unlock.state(ctx) == "bad")   // …because the saved one was typed and the phone stayed locked, so it was dropped
             .put("busy", j != null && !j.done).put("line", Remote.state).put("smsApp", SmsApp.isDefault(ctx)).put("accounts", accs).put("list", history(store))
     }
 
@@ -180,6 +223,27 @@ object Xfer {
         out.put(o)
         for (i in 0 until old.length()) { val x = old.getJSONObject(i); if (x.optString("id") != id && out.length() < KEEP) out.put(x) }
         store.putStr("xfers", out.toString())
+    }
+
+    /**
+     * «محافظي» was closed in the middle of a transfer (by force, or by the phone): nothing was left to write how it
+     * ended, and it stayed "transferring…" in the list. Nobody saw the end, so that's what it says now, until
+     * Vodafone's SMS settles it ([matchSms]). Called when the app's process starts. Blocking.
+     */
+    fun recover(ctx: Context) {
+        val app = ctx.applicationContext
+        val store = Store(app)
+        val left = ArrayList<JSONObject>()
+        val why = "«محافظي» اتقفل في نص التحويل ده، فمش معروف كمل ولا لأ. شوف رسالة فودافون أو الرصيد قبل ما تحوّل تاني"
+        synchronized(HLOCK) {
+            val h = history(store)
+            for (i in 0 until h.length()) h.getJSONObject(i).let { if (it.optString("st") == "run" && it.optString("id") != job?.id) left += it }
+            for (x in left) record(store, x.optString("id"), JSONObject().put("st", "unsure").put("msg", why))
+        }
+        if (left.isEmpty()) return
+        for (x in left) if (x.optString("from") == "iphone" && System.currentTimeMillis() - x.optLong("at") < 24 * 60 * 60_000L)
+            tellIphone(app, store, "تحويل ${Notifier.fmt(x.optDouble("a", 0.0))} ج لـ ${x.optString("to")}: شوف ردّ فودافون", why, x.optString("id"))
+        refresh(app)
     }
 
     // ---------- the proof: Vodafone's SMS for it ----------
@@ -244,7 +308,7 @@ object Xfer {
             !Ussd.pinOk(pin) -> "الرقم السري لازم يكون أرقام بس"
             !callPerm(app) -> "«محافظي» محتاج إذن المكالمات على الأندرويد علشان يطلب الكود"
             !phonePerm(app) -> "«محافظي» محتاج إذن الهاتف على الأندرويد علشان يختار خط المحفظة"
-            !accOn(app) -> "«التحويل التلقائي» مقفول في إمكانية الوصول على الأندرويد"
+            !accReady(app) -> accWhy(app)
             acct == null -> if (accs.isEmpty()) "مفيش محفظة فودافون كاش على الموبايل ده" else "اختار الخط اللي هتحوّل منه"
             line.isNotBlank() && sub < 0 -> "مش لاقي شريحة المحفظة دي في الموبايل دلوقتي، فمش هحوّل من خط تاني"
             Ussd.code(template(store), to, amount) == null -> "كود التحويل في الإعدادات مش مظبوط"
@@ -338,7 +402,7 @@ object Xfer {
     /** Starts talking to Vodafone with no screen; false = it can't here (nothing was sent), the screen way goes on. */
     private fun quietStart(app: Context, j: Job): Boolean {
         val store = Store(app)
-        if (!quietOn(store)) { j.qWhy = "مفتاح «حوّل والأندرويد مقفول» مقفول في الإعدادات"; j.log(j.qWhy); return false }
+        if (!quietOn(store)) { j.qWhy = "مفتاح «حوّل والأندرويد مقفول» مقفول في الإعدادات ← التحويل"; j.log(j.qWhy); return false }
         if (quietState(store) == "bad") { j.qWhy = "فودافون مقبلتهاش قبل كده على الموبايل ده"; j.log(j.qWhy); return false }
         val sub = quietSub(app, j)
         if (sub == null) { j.qWhy = "مقدرش يختار خط المحفظة"; j.log(j.qWhy); return false }
@@ -479,9 +543,9 @@ object Xfer {
                             j.relock = false
                             Unlock.failed(app)
                             j.log("الأندرويد فضل مقفول بعد ما كتبه")
-                            end(app, j, "fail", "كتب رقم قفل الشاشة المحفوظ والأندرويد فضل مقفول، فاتمسح ومش هيتكتب تاني لحد ما تحفظه من جديد (الإعدادات ← «افتح قفل الشاشة لوحده»). مفيش حاجة اتبعتت لفودافون")
+                            end(app, j, "fail", "كتب رقم قفل الشاشة المحفوظ والأندرويد فضل مقفول، فاتمسح ومش هيتكتب تاني لحد ما تحفظه من جديد (الإعدادات ← التحويل ← «افتح قفل الشاشة لوحده»). مفيش حاجة اتبعتت لفودافون")
                         }
-                    }, 6000)
+                    }, UNLOCK_WAIT)
                 }
                 "nokeys" -> {
                     j.log("ملقاش أزرار شاشة القفل فمكتبش حاجة (${Unlock.lastLook})")
@@ -495,6 +559,24 @@ object Xfer {
                 else -> end(app, j, "fail", "«التحويل التلقائي» مش شغال أو رقم قفل الشاشة مش محفوظ، فمقدرش يفتح القفل لوحده. مفيش حاجة اتبعتت لفودافون")
             }
         }
+    }
+
+    /**
+     * «إلغاء» on the transfer's own screen. Before the PIN went nothing can have moved: Vodafone's box is closed and it
+     * ends there. After it nobody can take it back, so only our screen goes, and the answer comes as a notification.
+     */
+    fun cancel(ctx: Context) {
+        val j = job
+        if (j == null || j.done || j.pinSent) { XferActivity.close(); return }
+        UssdService.current()?.let { tap(it, false) }
+        end(ctx, j, "stop", "اتلغى بإيدك قبل الرقم السري، فمفيش حاجة اتحوّلت")
+    }
+
+    /** Reads the screen every couple of seconds while it runs (the same screen twice is skipped in [onScreen]). */
+    private fun keepLooking(j: Job) {
+        if (job !== j || j.done || j.quiet) return
+        UssdService.current()?.let { try { onScreen(it) } catch (_: Exception) { } }
+        main.postDelayed({ keepLooking(j) }, LOOK_EVERY)
     }
 
     /** The steps so far go to the list (and the iPhone) now, not only when the transfer is over. */
@@ -532,10 +614,12 @@ object Xfer {
             return
         }
         UssdService.current()?.let { tap(it, false) }   // a Vodafone screen still open: close it, nothing gets typed after this
+        // the PIN went and no answer came: it may well have gone through, so never "it didn't" (sent again = paid twice)
+        if (j.pinSent) { end(app, j, "unsure", "فودافون مردتش بعد الرقم السري. استنى رسالة فودافون، هي اللي هتقول اتحوّل ولا لأ، ومتحوّلش تاني قبلها"); return }
         end(app, j, "fail", when {
             j.seen -> "فودافون مردتش في الوقت"
             locked -> "شاشة فودافون مبتظهرش والموبايل مقفول بباسورد. شيل قفل الشاشة من الأندرويد أو افتحه وجرّب تاني"
-            else -> "الكود مااتطلبش، جرّب تاني"
+            else -> "مفيش أي رد من فودافون، ومفيش حاجة اتحوّلت. اتأكد إن الخط فيه شبكة وجرّب تاني"
         })
     }
 
@@ -550,7 +634,12 @@ object Xfer {
     fun dial(ctx: Context, j: Job) {
         if (j.dialed || j.done) return
         j.dialed = true
-        if (!j.timed) { j.timed = true; val app = ctx.applicationContext; main.postDelayed({ timeout(app, j, first = true) }, TIMEOUT) }
+        if (!j.timed) {
+            j.timed = true
+            val app = ctx.applicationContext
+            main.postDelayed({ timeout(app, j, first = true) }, TIMEOUT)
+            main.postDelayed({ keepLooking(j) }, LOOK_EVERY)
+        }
         try {
             val tm = ctx.getSystemService(TelecomManager::class.java)
             val extras = Bundle()
@@ -878,14 +967,21 @@ object Xfer {
 
     private fun refresh(app: Context) {
         MainActivity.refreshIfOpen()
-        Thread { try { val s = Store(app); Sync.pushIfOn(app, s) } catch (_: Exception) { } }.start()
+        Sync.soon(app)
+    }
+
+    /** The transfers' notification channel (made if it isn't there yet). */
+    fun channel(ctx: Context): String {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (nm != null && nm.getNotificationChannel(CH) == null) nm.createNotificationChannel(
+            NotificationChannel(CH, "التحويلات من التطبيق", NotificationManager.IMPORTANCE_HIGH).apply { description = "تحويل فودافون كاش من «محافظي» أو من الآيفون" })
+        return CH
     }
 
     private fun note(ctx: Context, title: String, text: String, ongoing: Boolean) {
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
-        if (nm.getNotificationChannel(CH) == null) nm.createNotificationChannel(
-            NotificationChannel(CH, "التحويلات من التطبيق", NotificationManager.IMPORTANCE_HIGH).apply { description = "تحويل فودافون كاش من «محافظي» أو من الآيفون" })
+        channel(ctx)
         val open = PendingIntent.getActivity(ctx, 7, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         nm.notify(NOTE, Notification.Builder(ctx, CH)
@@ -927,7 +1023,7 @@ class UssdService : AccessibilityService() {
         val j = Xfer.job
         events(j != null && !j.done)
         WatchService.start(this)
-        MainActivity.refreshIfOpen()
+        AccWatch.connected(this)   // the screens and the iPhone say "ready" now, not with the next change
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -941,6 +1037,7 @@ class UssdService : AccessibilityService() {
         }
         val j = Xfer.job ?: return
         if (j.done) return
+        if (e.packageName?.toString() == packageName) return   // our own transfer screen counting its seconds
         try { Xfer.onScreen(this) } catch (_: Exception) { }
     }
 
@@ -948,7 +1045,7 @@ class UssdService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         if (self?.get() === this) self = null
-        MainActivity.refreshIfOpen()
+        AccWatch.gone(this)
         return super.onUnbind(intent)
     }
 
@@ -963,6 +1060,10 @@ class UssdService : AccessibilityService() {
  * Vodafone's screen shows on top of it, then dials. It has to be solid: Android lets a screen hide the lock
  * only when it fills the display (the first version was see-through, the lock stayed on top of Vodafone's
  * screen, and the transfer waited until the phone was opened). It closes itself when the transfer is over.
+ *
+ * It says what's happening, counts the seconds and has a way out. It used to be a dark page with no button that
+ * could stay for more than a minute on a weak network: it looked like the app was stuck, and closing the app by
+ * force makes Android switch «التحويل التلقائي» off (see [AccWatch]).
  */
 class XferActivity : Activity() {
     companion object {
@@ -974,7 +1075,12 @@ class XferActivity : Activity() {
         fun askUnlock() { cur?.get()?.let { a -> a.runOnUiThread { a.unlock() } } }
     }
 
-    private var text: TextView? = null
+    private lateinit var title: TextView
+    private lateinit var text: TextView
+    private lateinit var count: TextView
+    private lateinit var out: TextView
+    private val clock = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable { override fun run() { show(); clock.postDelayed(this, 1000) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -983,24 +1089,47 @@ class XferActivity : Activity() {
         else @Suppress("DEPRECATION") window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val j = Xfer.job
-        text = TextView(this).apply {
-            textSize = 18f
-            setTextColor(0xFFE6E8EB.toInt())
-            setBackgroundColor(0xFF16181B.toInt())
-            setPadding(48, 48, 48, 48)
-            gravity = Gravity.CENTER
-            setLineSpacing(0f, 1.35f)
-            // a tap asks for the unlock again (if the fingerprint prompt was closed)
-            setOnClickListener { unlock() }
-        }
-        setContentView(text)
+        setContentView(page())
         if (j == null || j.done) { finish(); return }
-        show()
+        tick.run()
         // the lock goes away by itself with no password; with one, Android asks for it (fingerprint or password)
         // right away, and Xfer dials the moment it's open (Vodafone's screen doesn't show over a locked phone)
         unlock()
         if (!j.waitOpen) Handler(Looper.getMainLooper()).postDelayed({ Xfer.job?.let { if (it === j) Xfer.dial(this, it) } }, 600)
         Handler(Looper.getMainLooper()).postDelayed({ if (!isFinishing) finish() }, 12 * 60_000L)
+    }
+
+    private fun page(): View {
+        val d = resources.displayMetrics.density
+        fun px(v: Int) = (v * d).toInt()
+        fun line(size: Float, color: Long, top: Int) = TextView(this).apply {
+            textSize = size
+            setTextColor(color.toInt())
+            gravity = Gravity.CENTER
+            setLineSpacing(0f, 1.3f)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(top) }
+        }
+        title = line(24f, 0xFFFFFFFF, 0)
+        text = line(17f, 0xFFD5D9DE, 14)
+        count = line(14f, 0xFF9AA2AB, 14)
+        out = line(17f, 0xFFFFFFFF, 30).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(30) }
+            minWidth = px(210)
+            minHeight = px(52)
+            setPadding(px(24), px(12), px(24), px(12))
+            background = GradientDrawable().apply { cornerRadius = px(14).toFloat(); setColor(0xFF2B2F35.toInt()); setStroke(px(1), 0xFF59616B.toInt()) }
+            setOnClickListener { Xfer.cancel(applicationContext) }
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setBackgroundColor(0xFF16181B.toInt())
+            setPadding(px(28), px(28), px(28), px(28))
+            for (v in listOf(title, text, count, out)) addView(v)
+            // a tap asks for the unlock again (if the fingerprint prompt was closed)
+            setOnClickListener { unlock() }
+        }
     }
 
     private var askedOnFocus = false
@@ -1021,17 +1150,28 @@ class XferActivity : Activity() {
         } catch (_: Exception) { }
     }
 
+    private fun put(v: TextView, s: String) { if (v.text.toString() != s) v.text = s }
+
+    /** What's happening now, in words (called every second, and when something changes). */
     fun show() {
         val j = Xfer.job ?: return
         val amt = Notifier.fmt(j.amount.toDouble())
-        text?.text = if (j.waitOpen && Unlock.has(this))
-            "🔓\n«محافظي» بيفتح قفل الشاشة لوحده\nعلشان يحوّل $amt ج لـ ${j.to}\n\nلسه مفيش حاجة اتبعتت لفودافون"
-        else if (j.waitOpen)
-            "🔒\nافتح الموبايل (بصمة أو باسورد)\nوالتحويل هيكمل لوحده\n\n«محافظي» هيحوّل $amt ج لـ ${j.to}\nفودافون بتسأل عن الرقم السري في شاشتها، وشاشتها مبتظهرش والموبايل مقفول\n\nلسه مفيش حاجة اتبعتت لفودافون"
-        else "⏳\n«محافظي» بيحوّل $amt ج لـ ${j.to}\nاستنى ثواني لحد ما فودافون ترد\n\nالشاشة دي بتقفل لوحدها لما التحويل يخلص"
+        put(title, "بيحوّل $amt ج\nلـ ${j.to}")
+        put(text, when {
+            j.waitOpen && Unlock.has(this) -> "🔓 بيفتح قفل الشاشة لوحده علشان يحوّل.\nلسه مفيش حاجة اتبعتت لفودافون."
+            j.waitOpen -> "🔒 افتح الموبايل (بصمة أو باسورد) والتحويل هيكمل لوحده.\nفودافون بتسأل عن الرقم السري في شاشتها، ومبتظهرش والموبايل مقفول.\nلسه مفيش حاجة اتبعتت لفودافون."
+            j.pinSent -> "✓ الرقم السري اتكتب.\n⏳ مستني ردّ فودافون."
+            j.seen -> "⏳ فودافون ردّت، وبيكمّل الخطوات."
+            j.dialed -> "⏳ طلب الكود، ومستني فودافون ترد."
+            else -> "⏳ بيطلب كود التحويل."
+        })
+        val s = ((System.currentTimeMillis() - j.startedAt) / 1000).coerceAtLeast(0)
+        put(count, "بقاله $s ثانية · الشاشة دي بتقفل لوحدها" + if (s >= 20 && !j.waitOpen) "\nالشبكة بطيئة شوية. متقفلش التطبيق من «إغلاق الكل»." else "")
+        put(out, if (j.pinSent) "اقفل الشاشة دي" else "إلغاء التحويل")
     }
 
     override fun onDestroy() {
+        clock.removeCallbacks(tick)
         if (cur?.get() === this) cur = null
         super.onDestroy()
     }

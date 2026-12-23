@@ -67,6 +67,71 @@ function wsOpen(port, path, tok) {
   });
 }
 
+/* صفحة الأندرويد: نفس index.html، والموبايل متمثّل بكائن بيسجّل اللي اتطلب منه */
+async function androidPage(br) {
+  console.log('\nصفحة الأندرويد');
+  const d = sample(8713.7).data, now = Date.now(); delete d.bodies; delete d.sms;
+  d.txs = Array.from({length: 130}, (_, i) => ({...d.txs[0], id: 't' + i, name: 'عميل ' + i, amount: 100 + i, time: now - 60000 - i * 1000}));
+  Object.assign(d, {batteryOk: true, notifOk: true, watch: true, notes: {line: false, watch: 3, tx: 4, limits: 4}, hold: {n: 0, at: 0, held: false}, listen: {on: false}, update: {available: false},
+    smsApp: {on: true, can: true, unread: 1, ch: 4, lines: [{sub: 3, unread: 1}, {sub: 5, unread: 0}]}, sync: {on: true, link: 'https://w.example.com/v/x.y', last: now, error: null}});
+  Object.assign(d.xfer, {perm: true, phone: true, acc: true, need: '', lost: false, code: '*9*7*{n}*{a}#', def: '*9*7*{n}*{a}#', lk: 'on', sec: true, xq: 'bad', xqOn: true, xqReady: true, hold: false});
+  const ctx = await br.newContext({viewport: {width: 360, height: 740}, isMobile: true, hasTouch: true}), pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(String(e))); pg.setDefaultTimeout(5000);
+  await pg.addInitScript(o => { window.DATA = o; window.CALLS = [];
+    const b = {viewOnly: false, getData: () => JSON.stringify(DATA), getCached: () => '', refresh: () => setTimeout(() => App.setData(JSON.stringify(DATA)), 10), getBody: () => '', loadThreads: () => setTimeout(() => App.onThreads(JSON.stringify({unread: 1, lines: DATA.smsApp.lines, threads: []})), 10)};
+    window.Android = new Proxy(b, {get: (t, p) => p in t ? t[p] : (...a) => { CALLS.push(String(p)); }}); }, d);
+  await pg.goto('file://' + require('path').join(__dirname, '../../app/src/main/assets/web/index.html')); await pg.waitForTimeout(400);
+  const tab = async t => { await pg.click('#nav [data-act=tab][data-t=' + t + ']'); await pg.waitForTimeout(200); };
+  const put = async f => { await pg.evaluate(f); await pg.evaluate(() => App.reload()); await pg.waitForTimeout(150); };
+  const called = n => pg.evaluate(x => CALLS.includes(x), n);
+  eq('الشريط اللي تحت على الأندرويد', (await pg.locator('#nav [data-act=tab]').evaluateAll(x => x.map(e => e.dataset.t))).join(','), 'home,txs,sms,settings');
+  eq('كل حاجة شغالة: مفيش ولا تنبيه في الرئيسية', await pg.locator('#app .alert, #app .minibat').count(), 0);
+  eq('… والإعدادات بتقول كده', await (async () => { await tab('settings'); return (await pg.innerText('#app')).includes('كل حاجة شغالة'); })(), true);
+  eq('الرجوع من أي مكان بيرجع للرئيسية، ومن الرئيسية بيقفل التطبيق', await pg.evaluate(() => [App.back(), !!document.getElementById('wallets'), App.back()].join('/')), 'true/true/false');
+  // the switch went off: named, one alert, and the button opens the right page
+  await put(() => { Object.assign(DATA.xfer, {acc: false, ready: false, need: 'off', lost: true}); DATA.batteryOk = false; });
+  eq('«التحويل التلقائي» اتقفل: تنبيه واحد باسمه، والباقي في الإعدادات', await pg.locator('#app .alert').count() + '/' + /«التحويل التلقائي» اتقفل[\s\S]*وفيه كمان/.test(await pg.innerText('#app .alert')), '1/true');
+  await pg.click('#app .alert [data-act=accset]');
+  eq('… وزرار «صلّحه» بيفتح إمكانية الوصول', await called('openAccessibility'), true);
+  await tab('settings');
+  eq('… والإعدادات فيها الحاجتين الناقصين بس', await pg.locator('#checks .chk').count(), 2);
+  await tab('home'); await pg.click('#app .alert [data-act=accno]');
+  eq('… و✕ بتقول للموبايل ميفكّرنيش', await called('accDismiss'), true);
+  await put(() => { Object.assign(DATA.xfer, {acc: false, ready: false, need: 'stuck', lost: true}); });
+  eq('«التحويل التلقائي» مفتوح بس واقف: بيقول كده', (await pg.innerText('#app .alert')).includes('مفتوح بس واقف'), true);
+  // turned on while the transfer's sheet is open: its alert goes, and what was typed stays
+  await pg.click('[data-act=xfer]'); await pg.waitForTimeout(300);
+  for (const k of '01012345678') await pg.click('#sheet .xpad [data-act=xk][data-d="' + k + '"]');
+  // «صلّحه» was already tapped above and the switch is still not working: the help for «إعداد مقيّد» shows under it
+  eq('دوست «صلّحه» ولسه مقفول: شاشة التحويل بتقول الناقص، وتحته حل «إعداد مقيّد»', await pg.locator('#sheet .alert').count() + '/' + /مفتوح بس واقف[\s\S]*Restricted setting/.test(await pg.innerText('#sheet')), '2/true');
+  await put(() => { Object.assign(DATA.xfer, {acc: true, ready: true, need: '', lost: false}); DATA.batteryOk = true; });
+  eq('اتفتح وشاشة التحويل مفتوحة: التنبيه بيروح والرقم بيفضل', [await pg.locator('#sheet .alert').count(), await pg.innerText('#xf_tov')].join('/'), '0/01012345678');
+  await pg.evaluate(() => document.getElementById('sheetBg').click()); await pg.waitForTimeout(300);
+  // every page of the settings opens, and goes back to the settings
+  await tab('settings'); const secs = [];
+  for (const s of await pg.locator('.menu [data-act=sec]').evaluateAll(x => x.map(e => e.dataset.s))) {
+    await pg.click('.menu [data-act=sec][data-s=' + s + ']'); await pg.waitForTimeout(100);
+    secs.push(s + (await pg.locator('.back').count()) + (await pg.locator('#app .card, #app .menu').count() > 0 ? '+' : '-'));
+    await pg.click('.back'); await pg.waitForTimeout(100);
+  }
+  eq('كل صفحات الإعدادات بتفتح وترجع', secs.join(','), 'wal1+,xf1+,iph1+,not1+,run1+,app1+');
+  // a long month is drawn a piece at a time, and the same account again isn't drawn again
+  await tab('txs');
+  const rows = () => pg.locator('#list .tx').count(); const r1 = await rows(); await pg.click('[data-act=more]'); await pg.waitForTimeout(150);
+  eq('قايمة طويلة بتتعرض حتة حتة', r1 + '/' + await rows(), '40/100');
+  await pg.fill('#q', 'عميل 129'); await pg.waitForTimeout(300);
+  eq('البحث بيدوّر في الكل مش اللي ظاهر بس', await rows(), 1);
+  await put(() => { DATA.now[0].balance = 7777; });
+  eq('بيانات جديدة وانت بتكتب مبتمسحش الكلام', await pg.inputValue('#q'), 'عميل 129');
+  await pg.evaluate(() => document.activeElement.blur()); await pg.waitForTimeout(200); await tab('home');
+  await put(() => { document.getElementById('wallets').dataset.mark = '1'; });
+  const same = await pg.locator('#wallets[data-mark]').count(); await put(() => { DATA.now[0].balance = 6666; });
+  eq('نفس الحساب تاني مبيرسمش الشاشة من جديد، والجديد بيترسم', same + '/' + await pg.locator('#wallets[data-mark]').count() + '/' + (await pg.innerText('#wallets')).includes('6,666'), '1/0/true');
+  await put(() => { DATA.smsApp = {on: false, can: true}; });
+  eq('من غير ما يكون تطبيق الرسايل: مفيش «الرسايل» تحت', await pg.locator('#nav [data-act=tab]').count(), 3);
+  eq('مفيش أخطاء في صفحة الأندرويد', errs, []);
+  await ctx.close();
+}
+
 (async () => {
   // مفاتيح VAPID تجريبية
   const vk = crypto.generateKeyPairSync('ec', {namedCurve: 'prime256v1'}).privateKey.export({format: 'jwk'});
@@ -289,7 +354,9 @@ function wsOpen(port, path, tok) {
     eq('مفيش شريط تحت لما كله تمام', /آخر تحديث من الموبايل/.test(txt), false);
     eq('مفيش تنبيه بطارية الأندرويد على الآيفون', await pg.locator('.minibat:not(.bark)').count(), 0);
     eq('فيه زرار صوت الكاشير (Bark)', await pg.locator('.minibat.bark [data-act=bark]').count(), 1);
-    eq('مفيش زرار إعدادات', await pg.isVisible('[data-act=settings]'), false);
+    const tab = async (p, t) => { await p.click('#nav [data-act=tab][data-t=' + t + ']'); await p.waitForTimeout(250); };
+    eq('الشريط اللي تحت على الآيفون: الرئيسية والعمليات والرسايل والأندرويد (من غير إعدادات)', (await pg.locator('#nav [data-act=tab]').evaluateAll(x => x.map(e => e.dataset.t))).join(','), 'home,txs,sms,dev');
+    eq('مفيش تنبيه وكل حاجة شغالة', await pg.locator('#app .alert').count(), 0);
     eq('الباسورد نفسه مش محفوظ', await pg.evaluate(() => JSON.stringify(localStorage).includes('secret123')), false);
     // زي أيقونة الآيفون: بتفتح /v/… في مكان تخزين لوحده، فبيطلب الباسورد مرة واحدة ويفتح
     const p3 = await (await br.newContext({...devices['iPhone 13']})).newPage();
@@ -316,8 +383,11 @@ function wsOpen(port, path, tok) {
     eq('إشعار التجربة من الآيفون بيتفتح بنفس المفتاح وفيه صوت الكاشير', pt && bopen(JSON.parse(pt.body)).sound, 'paymentsuccess');
     eq('… وBark اتشغل', await xb(), '1');
     await pg.evaluate(() => document.getElementById('sheetBg').click()); await pg.waitForTimeout(300);
-    eq('زرار «صوت الكاشير شغال» ظاهر', await pg.locator('.pill[data-act=bark]').count(), 1);
+    eq('سطر صوت الكاشير راح من الرئيسية', await pg.locator('.minibat.bark').count(), 0);
+    await tab(pg, 'dev');
+    eq('زرار «صوت الكاشير شغال» ظاهر في صفحة الأندرويد', await pg.locator('.pill[data-act=bark]').count(), 1);
     await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-bark.png'});
+    await tab(pg, 'home');
     await fetch(S + '/bark', {method: 'DELETE', headers: viewer()});
     // ملف الإشعارات بيفتح الإشعار بالمفتاح المحفوظ على الآيفون
     let sw = ctx.serviceWorkers()[0]; for (let i = 0; !sw && i < 20; i++) { await pg.waitForTimeout(250); sw = ctx.serviceWorkers()[0]; }
@@ -365,10 +435,12 @@ function wsOpen(port, path, tok) {
     await pg.evaluate(() => App.reload());
     await pg.waitForFunction(() => document.body.innerText.includes('اتحوّل'), null, {timeout: 8000}).catch(() => {});
     eq('الآيفون بيعرض إن التحويل تم', (await pg.innerText('body')).includes('اتحوّل'), true);
-    // «📱 الأندرويد» على الآيفون: الحالة اللي الأندرويد قفلها، مفتوحة هنا بالمفتاح
+    // «الأندرويد» على الآيفون: الحالة اللي الأندرويد قفلها، مفتوحة هنا بالمفتاح. سطر صغير في الرئيسية، وكل التفاصيل في صفحته
     await stat({t: Date.now(), bat: 15, chg: '', net: 'data', sims: [{slot: 1, name: 'Vodafone', st: 0, lvl: 3}, {slot: 2, name: 'Etisalat', st: 1, lvl: -1}]}, false);
     await pg.evaluate(() => App.reload());
-    await pg.waitForFunction(() => /15%/.test((document.querySelector('.dev') || {}).textContent || ''), null, {timeout: 8000}).catch(() => {});
+    await pg.waitForFunction(() => /15%/.test((document.querySelector('.devline') || {}).textContent || ''), null, {timeout: 8000}).catch(() => {});
+    eq('حالة الأندرويد ظاهرة في الرئيسية نفسها (البطارية، والخط الواقع بالأحمر)', /15%[\s\S]*خط 2/.test(await pg.innerText('.devline').catch(() => '')) && await pg.locator('.devline .w').count() === 2, true);
+    await pg.click('.devline'); await pg.waitForTimeout(250);
     const dv = await pg.innerText('.dev').catch(() => '');
     eq('كارت الأندرويد على الآيفون: البطارية والشاحن', /15%[\s\S]*مش على الشاحن/.test(dv), true);
     eq('… والنت والخطوط (خط من غير شبكة باين)', dv.includes('داتا الموبايل') && dv.includes('خط 1 · Vodafone') && dv.includes('خط 2 · Etisalat · مفيش شبكة'), true);
@@ -395,9 +467,11 @@ function wsOpen(port, path, tok) {
     await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-relay.png'});
     await fetch(C + '?upto=999', {method: 'DELETE', headers: phone()});
     await pg.click('[data-act=back]'); await pg.waitForTimeout(300);
+    eq('الرجوع من إشعارات الآيفون بيرجع لصفحة الأندرويد', await pg.locator('.dev').count(), 1);
+    await tab(pg, 'home');
     // الإيصال: من رسالة فودافون نفسها، والرصيد مستخبي
     eq('بيقول إن رسالة فودافون أكدته', (await pg.innerText('body')).includes('اتأكد برسالة فودافون'), true);
-    await pg.click('#list ~ * [data-act=receipt], [data-act=receipt]'); await pg.waitForTimeout(500);
+    await pg.click('[data-act=receipt]'); await pg.waitForTimeout(500);
     // the receipt shows as its picture; Vodafone's SMS text is under it (folded)
     const rc = await pg.evaluate(() => document.getElementById('sheet').textContent);
     eq('الإيصال فيه المبلغ ورقم العملية', rc.includes('750') && rc.includes('0288885599000'), true);
@@ -458,16 +532,18 @@ function wsOpen(port, path, tok) {
     await pg.evaluate(() => document.getElementById('sheetBg').click());
     await fetch(C + '?upto=999', {method: 'DELETE', headers: phone()});
     // الرسايل على الآيفون: تبويب لكل خط، والمحادثة بتتفتح برسايلها (للقراية بس)
-    eq('خانة الرسايل فيها تبويب لكل خط', await pg.locator('[data-act=smsline]').count(), 2);
-    await pg.click('[data-act=smsline][data-sub="5"]'); await pg.waitForTimeout(300);
+    eq('عدد الرسايل الجديدة ظاهر على «الرسايل» تحت', (await pg.innerText('#nav [data-t=sms] .badge')).trim(), '1');
+    await tab(pg, 'sms');
+    eq('الرسايل فيها تبويب لكل خط', await pg.locator('[data-act=smstab]').count(), 2);
+    await pg.click('[data-act=smstab][data-sub="5"]'); await pg.waitForTimeout(300);
     eq('تبويب خط 2 فيه محادثاته بس', (await pg.innerText('body')).includes('أحمد') && !(await pg.innerText('body')).includes('تم استلام مبلغ 7000 جنيه من رقم 01011112222'), true);
     await pg.click('[data-act=smstab][data-sub="3"]'); await pg.waitForTimeout(300);
     eq('فلاتر الرسايل (محافظ / أكواد…)', (await pg.locator('[data-act=smskind]').allInnerTexts()).join('|').includes('محافظ'), true);
     await pg.click('[data-act=smskind][data-k="o"]'); await pg.waitForTimeout(200);
     eq('فلتر الأكواد بيعرض الأكواد بس', (await pg.locator('[data-act=chat]').count()) === 1 && (await pg.innerText('body')).includes('CIB'), true);
     await pg.click('[data-act=smskind][data-k="all"]'); await pg.waitForTimeout(200);
-    eq('زرار الرجوع ظاهر فوق على الآيفون', await pg.isVisible('.back'), true);
     await pg.click('[data-act=chat] >> nth=0'); await pg.waitForTimeout(400);
+    eq('زرار الرجوع ظاهر فوق في المحادثة على الآيفون', await pg.isVisible('.back'), true);
     const chatTxt = await pg.innerText('body');
     eq('المحادثة بتتفتح برسايلها', chatTxt.includes('رسالة أقدم على خط 1') && chatTxt.includes('تم استلام مبلغ 7000'), true);
     await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-sms.png'});
@@ -495,7 +571,21 @@ function wsOpen(port, path, tok) {
     eq('… وظاهرة «بيتبعت» في المحادثة', (await pg.innerText('body')).includes('تمام شكراً'), true);
     await fetch(C + '?upto=999', {method: 'DELETE', headers: phone()});
     await pg.evaluate(() => document.getElementById('sheetBg').click()); await pg.waitForTimeout(200);
-    await pg.click('[data-act=back]'); await pg.waitForTimeout(200); await pg.click('[data-act=back]'); await pg.waitForTimeout(300);
+    await pg.click('[data-act=back]'); await pg.waitForTimeout(200); await tab(pg, 'home');
+    // حاجة ناقصة على الأندرويد: الآيفون بيقول هي إيه بالظبط، وتنبيه واحد بس
+    const lost = sample(8713.7); Object.assign(lost.data.xfer, {ready: false, need: 'off', lost: true});
+    await fetch(S, {method: 'PUT', headers: phone(), body: seal(L.key, 1, zlib.gzipSync(Buffer.from(JSON.stringify(lost))))});
+    await pg.evaluate(() => App.reload());
+    await pg.waitForFunction(() => document.querySelector('#app .alert'), null, {timeout: 8000}).catch(() => {});
+    eq('لما «التحويل التلقائي» يتقفل: الآيفون بيقول اسمه، في تنبيه واحد', await pg.locator('#app .alert, #app .minibat').count() + '/' + /«التحويل التلقائي» اتقفل على الأندرويد/.test(await pg.innerText('#app .alert').catch(() => '')), '1/true');
+    await pg.click('[data-act=how]'); await pg.waitForTimeout(300);
+    eq('… والخطوات بتفتح', /صلّحه[\s\S]*إمكانية الوصول[\s\S]*محافظي: التحويل التلقائي/.test(await pg.innerText('#sheet')), true);
+    await pg.evaluate(() => document.getElementById('sheetBg').click()); await pg.waitForTimeout(300);
+    const older = sample(8713.7); older.data.xfer.ready = false;   // an Android that hasn't taken the update yet only says "not ready"
+    await fetch(S, {method: 'PUT', headers: phone(), body: seal(L.key, 1, zlib.gzipSync(Buffer.from(JSON.stringify(older))))});
+    await pg.evaluate(() => App.reload());
+    await pg.waitForFunction(() => /التحويل واقف/.test((document.querySelector('#app .alert') || {}).textContent || ''), null, {timeout: 8000}).catch(() => {});
+    eq('ومع نسخة قديمة على الأندرويد: بيقول التحويل واقف وغالباً من إيه', /التحويل واقف[\s\S]*غالباً «التحويل التلقائي»/.test(await pg.innerText('#app .alert').catch(() => '')), true);
     // تحديث من الموبايل بيوصل لوحده
     await fetch(S, {method: 'PUT', headers: phone(), body: snap(L.key, 9999)});
     await pg.evaluate(() => App.reload());
@@ -514,6 +604,7 @@ function wsOpen(port, path, tok) {
     await p2.goto(U + '/'); await p2.waitForTimeout(500);
     eq('من غير لينك بيقول افتحه من التطبيق', (await p2.innerText('body')).includes('شوفه من موبايل تاني'), true);
     eq('مفيش أخطاء في الصفحة', errs, []);
+    await androidPage(br);
     await br.close();
   } catch (e) { fail++; console.log('  ✖ ' + e.stack); }
   finally { try { process.kill(-w.pid); } catch (e) {} ps.close(); }

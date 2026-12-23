@@ -205,7 +205,7 @@ object Relay {
             store.putStr("rl_seen", JSONArray().apply { for ((k, v) in n) put(JSONArray().put(k).put(v)) }.toString())
         }
         // a new app in the list: the iPhone's choices too
-        if (!m.containsKey(pkg)) io.execute { try { Sync.pushIfOn(ctx, store) } catch (_: Exception) { } }
+        if (!m.containsKey(pkg)) Sync.soon(ctx)
     }
 
     /** The title and the text a notification shows (for a chat: the last message, with who wrote it in a group). */
