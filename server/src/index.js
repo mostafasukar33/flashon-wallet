@@ -26,6 +26,9 @@ const PUSH_HOSTS = /^(web\.push\.apple\.com|fcm\.googleapis\.com|updates\.push\.
 // Bark (an open-source iPhone app for notifications, with a sound): the iPhone gives its device key once, and the
 // Android locks each notification the way Bark opens it (AES-256-GCM, key made from the link's key). The server only
 // passes {device_key, ciphertext, iv} to Bark's server: the title, the text and the sound are inside the ciphertext.
+// BARK_PLAIN goes beside it: iOS sometimes doesn't let Bark unlock a notification (it shows what came as it is), and
+// Bark's server writes "Empty Message" when there's no text. Always the same words: nothing about what's inside.
+const BARK_PLAIN = { title: 'محافظي', body: 'فيه إشعار جديد، بس الآيفون ملحقش يفتح قفله. افتح «محافظي» علشان تشوفه' };
 const BARK_KEY = /^[A-Za-z0-9]{8,64}$/, BARK_IV = /^[A-Za-z0-9]{12}$/, BARK_CT = /^[A-Za-z0-9+/]+={0,2}$/, BARK_MAX = 10;
 function barkItems(list) {
   if (!Array.isArray(list)) return [];
@@ -37,7 +40,7 @@ async function barkSend(env, device, items) {
   return Promise.all(items.map(async it => {
     try {
       const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' },
-        body: JSON.stringify({ device_key: device, ciphertext: it.c, iv: it.i }), signal: AbortSignal.timeout(BARK_WAIT) });
+        body: JSON.stringify({ ...BARK_PLAIN, device_key: device, ciphertext: it.c, iv: it.i }), signal: AbortSignal.timeout(BARK_WAIT) });
       return r.status;
     } catch { return 0; }
   }));

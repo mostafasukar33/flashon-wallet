@@ -255,7 +255,8 @@ async function androidPage(br) {
     eq('إشعار التجربة وصل Bark', (await (await barkOn(DEV)).json()).ok, true);
     const bt = got[got.length - 1], btj = JSON.parse(bt.body);
     eq('… على سيرفر Bark لنفس الجهاز', [bt.path, btj.device_key], ['/bark/push', DEV]);
-    eq('… وBark مش شايف غير بايتات مقفولة', Object.keys(btj).sort().join(','), 'ciphertext,device_key,iv');
+    eq('… وBark مش شايف غير بايتات مقفولة وجملة ثابتة', Object.keys(btj).sort().join(','), 'body,ciphertext,device_key,iv,title');
+    eq('… والجملة الثابتة مفيهاش حاجة من الإشعار (بتظهر بدل «Empty Message» لو الآيفون مفتحش القفل)', [btj.title, /إشعار جديد/.test(btj.body), /[0-9]|تجربة/.test(btj.body)], ['محافظي', true, false]);
     eq('… والآيفون بيفتحه بمفتاح Bark', bopen(btj).body, 'تجربة');
     eq('الصفحة بتعرف إنه شغال', await xb(), '1');
     const push2 = items => fetch(S + '/push', {method: 'POST', headers: {...phone(), 'content-type': 'application/json'}, body: JSON.stringify({w: b64(seal(L.key, 2, Buffer.from(JSON.stringify(msgs)))), b: items})});
@@ -264,6 +265,7 @@ async function androidPage(br) {
     const s3 = got.slice(n0);
     eq('إشعار الفلوس راح Bark', r3.bark, true);
     eq('… مرة واحدة من غير الإشعار العادي (علشان ميتكررش)', s3.map(x => x.path), ['/bark/push']);
+    eq('… ونفس الجملة الثابتة مع كل إشعار', [JSON.parse(s3[0].body.toString()).title, JSON.parse(s3[0].body.toString()).body], [btj.title, btj.body]);
     eq('… وBark مش شايف المبلغ', s3[0].body.includes(Buffer.from('7,000')), false);
     eq('… والآيفون بيفتحه وفيه صوت الكاشير', bopen(JSON.parse(s3[0].body)).sound, 'paymentsuccess');
     eq('إشعار Bark بشكل غلط بيتشال', (await (await push2([{c: 'not base64!', i: 'short'}])).json()).bark, false);
