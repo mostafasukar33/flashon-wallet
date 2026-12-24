@@ -297,6 +297,7 @@ if (!B) {
       {id:3,body:'تمام شكراً 👍',time:Date.now()-60000,out:true,st:2,err:'r1/38'}],subs:[3,5]}))},150)},
     sendSms:function(a,t){setTimeout(function(){App.onSent(true)},300)},
     setRelay:function(j){var c=JSON.parse(j);for(var k in c)mock.relay[k]=c[k];setTimeout(App.reload,50)},
+    testIphone:function(){setTimeout(function(){App.onIphoneTest('bark')},600)},
     askCallLog:function(){mock.relay.callPerm=true;setTimeout(App.reload,200)},
     exitApp:function(){}
   };
@@ -735,10 +736,27 @@ function secIph(){
   h+='<div class="linkbox">'+esc(sy.link)+'</div>'+
     '<div class="grid2"><button class="btn ghost" data-act="synccopy">انسخ</button><button class="btn ghost" data-act="syncshare">ابعته</button></div>'+
     '<span class="xs mute" style="line-height:1.6">'+(sy.error?'آخر رفع ماتمش ('+esc(sy.error)+')، هيحاول تاني لوحده.':(sy.last?'آخر رفع '+dayF.format(new Date(sy.last))+' · '+timeF.format(new Date(sy.last)):'لسه بيرفع…'))+'</span></div>';
+  if (B.testIphone) h+=ipTest();
   h+='<div class="menu"><button data-act="relay"><span class="ic">🔔</span><span class="mid"><b>إشعارات الآيفون</b><span class="xs mute">الأكواد ورسايل الناس والمكالمات الفايتة وواتساب والبطارية</span></span><span class="end">←</span></button></div>';
   h+=fold('iphow','إزاي تفتحه على الآيفون','<ol class="steps"><li>افتح اللينك في سفاري.</li><li>من زرار المشاركة اختار "Add to Home Screen".</li><li>افتحه من الأيقونة الجديدة، واكتب الباسورد مرة واحدة.</li><li>دوس "شغّل الإشعارات" ووافق.</li></ol>');
   return h+fold('ipoff','غيّر اللينك أو اقفله','<div class="col" style="gap:8px;margin-top:8px"><span class="xs mute" style="line-height:1.6">"لينك وباسورد جداد" بيقفل القديم على أي موبايل كان فاتحه. الباسورد مش محفوظ في أي حتة، فلو نسيته اعمل جديد.</span>'+
     '<button class="btn ghost" data-act="syncnew">لينك وباسورد جداد</button><button class="btn ghost" data-act="syncoff">اقفله</button></div>');
+}
+
+/* a sample notification from here to the iPhone, and who took it (Sync.testPush); S.ipt = '…' while it's on its way */
+var IPT={
+  bark:[1,'✓ اتبعت، وBark استلمها. بص على الآيفون: المفروض تلاقي «تجربة من الأندرويد» بصوت الكاشير.'],
+  page:[1,'✓ اتبعت بالإشعار العادي بتاع الصفحة، مش Bark. يعني يا Bark مش متشغل، يا مردّش المرة دي.'],
+  none:[0,'مفيش آيفون استلمها. على الآيفون افتح اللينك من الأيقونة ودوس «شغّل الإشعارات»، أو شغّل Bark من «صوت الكاشير على الآيفون».'],
+  gone:[0,'اللينك ده مبقاش موجود على السيرفر. اعمل لينك وباسورد جداد من تحت، وافتحه على الآيفون.'],
+  off:[0,'اعمل لينك الأول.'],
+  net:[0,'مقدرتش أوصل للسيرفر. اتأكد إن الأندرويد على النت وجرّب تاني.']};
+function ipTest(){
+  var t=S.ipt, m=t && t!=='…' ? (IPT[t] || [0,'السيرفر رفضها ('+t+')، جرّب تاني بعد شوية.']) : null;
+  return '<div class="card col" style="gap:8px" id="ipTest"><h2>جرّب الإشعارات</h2>'+
+    '<span class="small mute" style="line-height:1.7">بيبعت إشعار من هنا للآيفون بنفس طريق إشعارات الفلوس، علشان تتأكد إنها بتوصل.</span>'+
+    '<button class="btn main" data-act="iptest"'+(t==='…'?' disabled':'')+'>'+(t==='…'?'بيبعت…':'🔔 ابعت إشعار تجربة للآيفون')+'</button>'+
+    (m?'<span class="small" id="ipTestMsg" style="line-height:1.7;font-weight:600;color:var(--'+(m[0]?'in':'out')+')">'+esc(m[1])+'</span>':'')+'</div>';
 }
 
 function secNot(){
@@ -1772,6 +1790,7 @@ document.addEventListener('click', function(e){
     case 'sec': closeSheet(); go('sec',{sec:el.dataset.s}); break;
     case 'more': S.more=(S.more||PAGE)+60; var my=window.scrollY; render(); window.scrollTo(0,my); break;
     case 'xls': xlsSheet(); break;
+    case 'iptest': if (B.testIphone && S.ipt!=='…') { S.ipt='…'; render(); B.testIphone(); } break;
     case 'relay': closeSheet(); go('relay'); break;
     case 'calllog': if (B.askCallLog) B.askCallLog(); break;
     case 'back': back(); break;
@@ -1936,6 +1955,7 @@ window.App = {
     if (VIEW && X().smsApp && !(B.live && B.live()==='1')) setTimeout(function(){ wakeSheet(); }, 300);
   },
   onSendPerm: function(ok){ toast(ok?'دلوقتي تقدر تبعت، دوس «ابعت» تاني':'من غير الإذن ده مينفعش يبعت رسايل'); },
+  onIphoneTest: function(r){ S.ipt=r; if (S.screen==='sec' && S.sec==='iph') render(); },
   onSent: function(ok, why){
     if (why==='perm') {
       if (SMS.chat) SMS.chat.msgs=SMS.chat.msgs.filter(function(x){return x.st!==1||x.id});

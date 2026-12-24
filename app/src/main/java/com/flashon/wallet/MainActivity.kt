@@ -638,6 +638,15 @@ class MainActivity : Activity() {
 
         // ---------- «إشعارات الآيفون» and «حالة الأندرويد» ----------
 
+        /** «ابعت إشعار تجربة للآيفون». Who took it (see Sync.testPush) comes in App.onIphoneTest. */
+        @JavascriptInterface
+        fun testIphone() {
+            Thread {
+                val r = try { Sync.testPush(store) } catch (_: Exception) { "err" }
+                js("window.App&&App.onIphoneTest&&App.onIphoneTest(" + JSONObject.quote(r) + ")")
+            }.start()
+        }
+
         /** Some of the choices changed on this phone's screen ({codes: true…} or {apps: […]}). */
         @JavascriptInterface
         fun setRelay(json: String) {

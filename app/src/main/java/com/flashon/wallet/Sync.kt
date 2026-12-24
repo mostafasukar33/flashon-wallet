@@ -222,6 +222,31 @@ object Sync {
         } catch (_: Exception) { false }
     }
 
+    /**
+     * «ابعت إشعار تجربة للآيفون»: a sample money notification, the same way the real ones go (locked here, Bark first),
+     * but sent now or not at all: it never waits for the internet. Returns who took it: "bark", "page" (the page's own
+     * notification), "none" (no iPhone took it), "off" (no link), "gone" (the server doesn't know the link),
+     * "net" or "err <code>". Blocking.
+     */
+    fun testPush(store: Store): String {
+        val id = store.getStr("sync_id")
+        if (id == null || !isOn(store)) return "off"
+        val now = System.currentTimeMillis()
+        val at = java.text.SimpleDateFormat("h:mm:ss", java.util.Locale.US).format(java.util.Date(now))
+        val arr = JSONArray().put(msgJson(Notifier.Msg("💰 تجربة من الأندرويد", "الإشعارات بتوصل للآيفون ✓ اتبعت الساعة $at", "test-$now", true)))
+        return try {
+            val body = JSONObject().put("w", b64(seal(store, 2, arr.toString().toByteArray(Charsets.UTF_8)))).put("b", barkItems(store, arr))
+            val (code, text) = call("POST", "/api/s/$id/push", store, body.toString().toByteArray(Charsets.UTF_8), mapOf("X-Via" to "test"), type = "application/json")
+            val r = if (code in 200..299) try { JSONObject(text) } catch (_: Exception) { JSONObject() } else null
+            when {
+                r == null -> if (code == 404) "gone" else "err $code"
+                r.optBoolean("bark") -> "bark"
+                r.optInt("sent") > 0 -> "page"
+                else -> "none"
+            }
+        } catch (_: java.io.IOException) { "net" }
+    }
+
     /* ---------- Bark: notifications on the iPhone with a sound (the cashier one for money) ----------
      * Bark is a free, open-source iPhone app for notifications like these. Each one is locked here with
      * AES-256-GCM, the way Bark opens them (its "Encryption Settings": AES256, GCM), with a key made from

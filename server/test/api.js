@@ -114,6 +114,13 @@ async function androidPage(br) {
     await pg.click('.back'); await pg.waitForTimeout(100);
   }
   eq('كل صفحات الإعدادات بتفتح وترجع', secs.join(','), 'wal1+,xf1+,iph1+,not1+,run1+,app1+');
+  // a sample notification to the iPhone: one at a time, and the screen says who took it
+  await pg.click('.menu [data-act=sec][data-s=iph]'); await pg.click('[data-act=iptest]'); await pg.waitForTimeout(100);
+  eq('زرار تجربة إشعار الآيفون بيبعت، ومقفول لحد ما الرد ييجي', [await called('testIphone'), await pg.isDisabled('[data-act=iptest]')], [true, true]);
+  const tst = async r => { await pg.evaluate(x => App.onIphoneTest(x), r); return pg.innerText('#ipTestMsg'); };
+  eq('… وبيقول وصل لمين أو موصلش ليه', [/Bark استلمها/.test(await tst('bark')), /الإشعار العادي/.test(await tst('page')), /مفيش آيفون استلمها/.test(await tst('none')), /على النت/.test(await tst('net')), /err 500/.test(await tst('err 500'))], [true, true, true, true, true]);
+  eq('… والزرار بيرجع يشتغل', await pg.isDisabled('[data-act=iptest]'), false);
+  await pg.click('.back'); await pg.waitForTimeout(100);
   // a long month is drawn a piece at a time, and the same account again isn't drawn again
   await tab('txs');
   const rows = () => pg.locator('#list .tx').count(); const r1 = await rows(); await pg.click('[data-act=more]'); await pg.waitForTimeout(150);
