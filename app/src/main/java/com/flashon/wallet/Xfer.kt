@@ -920,7 +920,7 @@ object Xfer {
         val app = ctx.applicationContext
         // the app opened the lock for it: locked again, the way the owner left it (after Vodafone's last screen closes)
         if (j.relock) { j.log("قفل شاشة الأندرويد تاني"); main.postDelayed({ relock(app) }, 1500) }
-        val msg = text.replace(Regex("\\s+"), " ").trim().take(400)
+        val msg = (if (st == "fail") Ussd.plain(text) else text).replace(Regex("\\s+"), " ").trim().take(400)
         val amt = Notifier.fmt(j.amount.toDouble())
         val title = when (st) {
             "ok" -> "✓ اتحوّل $amt ج لـ ${j.to}"
@@ -962,7 +962,7 @@ object Xfer {
 
     private fun tellIphone(app: Context, store: Store, title: String, text: String, id: String) {
         if (!Sync.isOn(store)) return
-        Thread { try { Sync.notify(app, store, listOf(Notifier.Msg(title, text, "x$id"))) } catch (_: Exception) { } }.start()
+        Thread { try { Sync.notify(app, store, listOf(Notifier.Msg(title, text, "x$id", page = true))) } catch (_: Exception) { } }.start()
     }
 
     private fun refresh(app: Context) {

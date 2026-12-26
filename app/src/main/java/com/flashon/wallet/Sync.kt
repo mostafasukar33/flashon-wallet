@@ -190,7 +190,7 @@ object Sync {
     }
 
     private fun msgJson(m: Notifier.Msg): JSONObject = JSONObject().put("title", m.title).put("body", m.text).put("tag", m.tag).put("cash", m.cash).apply {
-        m.group?.let { put("group", it) }; m.level?.let { put("level", it) }; m.copy?.let { put("copy", it) }; m.url?.let { put("url", it) }
+        m.group?.let { put("group", it) }; m.level?.let { put("level", it) }; m.copy?.let { put("copy", it) }; m.url?.let { put("url", it) }; if (m.page) put("page", true)
     }
 
     private fun pending(store: Store): JSONArray = try { JSONArray(store.getStr("sync_pending") ?: "[]") } catch (_: Exception) { JSONArray() }
@@ -216,6 +216,8 @@ object Sync {
             // the same notifications twice, both locked here: for the iPhone page (web push), and for Bark
             // (the iPhone app with the cashier sound) if the iPhone turned it on; the server sends one of them
             val body = JSONObject().put("w", b64(seal(store, 2, arr.toString().toByteArray(Charsets.UTF_8)))).put("b", barkItems(store, arr))
+            // all of them answers to the iPhone's page (a transfer that didn't go…): the page's notification before Bark's
+            if ((0 until arr.length()).all { arr.optJSONObject(it)?.optBoolean("page") == true }) body.put("p", 1)
             val code = send("POST", "/api/s/$id/push", store, body.toString().toByteArray(Charsets.UTF_8),
                 mapOf("X-Via" to via.ifBlank { "retry" }, "X-Lag" to lag.toString(), "X-Diag" to diag), "application/json")
             code in 200..299 || code == 400 || code == 403 || code == 404   // those won't get better by retrying

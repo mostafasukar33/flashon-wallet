@@ -39,7 +39,7 @@ body.tabs #vnote{bottom:calc(60px + env(safe-area-inset-bottom));padding-bottom:
   var k64=lget('wv_k'), proof=lget('wv_p'), keyP=null;
   function idb(fn){ try{ var r=indexedDB.open('wv',1); r.onupgradeneeded=function(){ r.result.createObjectStore('k'); }; r.onsuccess=function(){ try{ var t=r.result.transaction('k','readwrite'); fn(t.objectStore('k')); }catch(e){} }; }catch(e){} }
   function remember(k,p){ k64=k; proof=p; keyP=null; lset('wv_k',k); lset('wv_p',p); idb(function(s){ s.put(k,'key'); }); }
-  function forget(){ k64=null; proof=null; keyP=null; ['wv_k','wv_p','wv_blob','wv_at','wv_read'].forEach(ldel); idb(function(s){ s.delete('key'); }); }
+  function forget(){ k64=null; proof=null; keyP=null; ['wv_k','wv_p','wv_blob','wv_at','wv_read','wv_book'].forEach(ldel); if (window.App && App.dropBook) App.dropBook(); idb(function(s){ s.delete('key'); }); }
   function key(){ return keyP || (keyP=crypto.subtle.importKey('raw', unb64(k64), {name:'AES-GCM'}, false, ['decrypt'])); }
   /* a transfer request for the Android, locked with the same key (version 3, bound to its use like Sync.kt checks) */
   var CMD_AAD=new TextEncoder().encode('flashon-cmd-v3');
@@ -251,6 +251,7 @@ body.tabs #vnote{bottom:calc(60px + env(safe-area-inset-bottom));padding-bottom:
         '<b style="margin-top:6px">4. جرّب</b>'+
         '<button class="btn main" data-bk="test" id="bktest">ابعت إشعار تجربة</button>'+
         '<span id="bkmsg" class="small" style="line-height:1.8;min-height:20px"></span>'+
+        '<div class="alert mid"><b>بييجي إشعار مكتوب فيه «افتح محافظي علشان تشوفه» من غير تفاصيل؟</b><span class="small" style="line-height:1.7">يعني الآيفون مشغّلش الجزء اللي بيفتح القفل في Bark. اقفل الآيفون خالص وافتحه تاني، وحدّث Bark من App Store، وبعدها دوس «ابعت إشعار تجربة».</span></div>'+
         (on?'<button class="btn ghost" data-bk="off">اقفل صوت الكاشير (يرجع الإشعار العادي)</button>':''));
     });
   }

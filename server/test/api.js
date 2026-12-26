@@ -276,6 +276,15 @@ async function androidPage(br) {
     eq('… وBark مش شايف المبلغ', s3[0].body.includes(Buffer.from('7,000')), false);
     eq('… والآيفون بيفتحه وفيه صوت الكاشير', bopen(JSON.parse(s3[0].body)).sound, 'paymentsuccess');
     eq('إشعار Bark بشكل غلط بيتشال', (await (await push2([{c: 'not base64!', i: 'short'}])).json()).bark, false);
+    // رد على طلب من الآيفون (p: 1): إشعار الصفحة الأول بتفاصيله، وBark لو موصلش
+    const push3 = () => fetch(S + '/push', {method: 'POST', headers: {...phone(), 'content-type': 'application/json'}, body: JSON.stringify({w: b64(seal(L.key, 2, Buffer.from(JSON.stringify(msgs)))), b: [bseal({title: 'x', body: 'y'})], p: 1})});
+    n0 = got.length;
+    const rp = await (await push3()).json();
+    eq('رد التحويل من الآيفون: إشعار الصفحة بس، مرة واحدة', [rp.sent, rp.bark, got.slice(n0).filter(x => x.path === '/bark/push').length, got.length - n0], [1, false, 0, 1]);
+    status = 500; n0 = got.length;
+    const rq = await (await push3()).json();
+    eq('… ولو إشعار الصفحة موصلش بيروح Bark', [rq.sent, rq.bark, got.slice(n0).filter(x => x.path === '/bark/push').length], [0, true, 1]);
+    status = 201;
     bstatus = 500;
     n0 = got.length;
     const r4 = await (await push2([bseal({title: 'x', body: 'y'})])).json();
@@ -513,12 +522,36 @@ async function androidPage(br) {
     await pg.evaluate(() => Object.defineProperty(navigator, 'contacts', {configurable: true, value: {select: (p, o) => Promise.resolve(o && o.multiple ? [{name: ['أحمد'], tel: ['01011112222', '+20 155 109 9080', '0223456789']}] : [])}}));
     await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.waitForTimeout(100);
     await pg.click('#sheet [data-act=xbook]'); await pg.waitForTimeout(200);
-    eq('«📒 من جهات الاتصال» بيطلب اسم واحد (قايمة الآيفون فيها البحث)', await pg.locator('#sheet [data-act=xopt]').count(), 0);
+    eq('«📒 جهات الاتصال» بيطلب اسم واحد (قايمة الآيفون فيها البحث)', await pg.locator('#sheet [data-act=xopt]').count(), 0);
+    eq('… ولو القايمة اتقفلت من غير اختيار، «الاسم فيه كذا رقم؟» بيبقى أول الصف', await pg.getAttribute('#xf_chips .chip >> nth=0', 'data-act'), 'xbook2');
+    eq('… والاسم اللي اختاره قبل كده محفوظ في الصف', await pg.locator('#xf_chips [data-act=xto][data-n="01005174644"]').innerText().then(t => /مصطفى/.test(t)), true);
     await pg.click('#sheet [data-act=xbook2]'); await pg.waitForTimeout(200);
     eq('اسم فيه كذا رقم: بيعرض الأرقام (الموبايل بس) تختار منهم', await pg.locator('#sheet [data-act=xopt]').count(), 2);
     await pg.click('#sheet [data-act=xopt][data-i="1"]'); await pg.waitForTimeout(100);
     eq('… والرقم اللي اختاره بيتكتب باسمه', await pg.innerText('#xf_tov') + '/' + await pg.innerText('#xf_ton'), '01551099080/أحمد');
     await pg.evaluate(() => delete navigator.contacts);
+    await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-pick.png'});
+    // فودافون رفضت علشان الرقم مفيهوش محفظة: كلام مفهوم، وزرار لرقم تاني، وتحذير قبل ما يتبعت تاني
+    await pg.evaluate(() => {
+      document.getElementById('sheetBg').click();
+      const d = JSON.parse(WalletView.getData()), at = Date.now(), w = (d.xfer.accounts.filter(a => a.own === '01000000001')[0] || d.xfer.accounts[0]).w; window.__was = JSON.stringify(d);
+      const x = {id: 'nw1', to: '01155555555', a: 2250, st: 'run', from: 'iphone', at, w, msg: ''};
+      d.xfer.list = [x].concat(d.xfer.list || []); App.setData(JSON.stringify(d));
+      x.st = 'fail'; x.msg = 'رسالة Vodafone عفوا لا يوجد محفظة مسجلة لهذا الرقم للتحويل ليها'; App.setData(JSON.stringify(d));
+    });
+    await pg.waitForTimeout(400);
+    eq('النتيجة بتتقال على الصفحة أول ما توصل', /ماتمش: 2,250 ج/.test(await pg.innerText('#toast')), true);
+    eq('رقم من غير محفظة: كلام مفهوم', /مفيهوش محفظة متسجلة.*مفيش فلوس خرجت/.test(await pg.innerText('#xnow')), true);
+    await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-nowallet.png'});
+    await pg.click('#xnow [data-act=xother]'); await pg.waitForTimeout(300);
+    eq('«حوّل نفس المبلغ لرقم تاني»: المبلغ مكتوب والرقم فاضي', [await pg.innerText('#xf_av'), await pg.evaluate(() => document.getElementById('xf_tov').classList.contains('ph'))], ['2,250', true]);
+    eq('… والرقم المرفوض مش في الاقتراحات', await pg.locator('#xf_chips [data-n="01155555555"]').count(), 0);
+    for (const c of '01155555555') await pg.click('#sheet [data-act=xk][data-d="' + c + '"]');
+    eq('… ولو كتبه تاني بيتحذر', /مفيهوش محفظة/.test(await pg.innerText('#xf_ton')), true);
+    await pg.click('#sheet [data-act=xnext]'); await pg.waitForTimeout(200);
+    eq('… وقبل الرقم السري كمان', /رفضت الرقم ده/.test(await pg.innerText('#sheet')), true);
+    await pg.evaluate(() => { document.getElementById('sheetBg').click(); App.setData(window.__was); }); await pg.waitForTimeout(300);
+    await pg.click('[data-act=xfer]'); await pg.waitForTimeout(300);
     // paste: the number copied, even inside words
     await pg.evaluate(() => Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {readText: () => Promise.resolve('ابعت على ٠١٠٠ ٥١٧ ٤٦٤٤ ضروري')}}));
     await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.click('#sheet [data-act=xpaste]'); await pg.waitForTimeout(200);

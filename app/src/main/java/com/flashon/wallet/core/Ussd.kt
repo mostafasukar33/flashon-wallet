@@ -100,6 +100,17 @@ object Ussd {
     /** The phone or the network failed to carry the code ("حدثت مشكلة في الاتصال أو رمز MMI غير صالح"): Vodafone never saw it. */
     fun glitch(text: String): Boolean = GLITCH.containsMatchIn(clean(text))
 
+    // "عفوا لا يوجد محفظة مسجلة لهذا الرقم للتحويل ليها" (26 December): the other side's number has no wallet
+    private val NO_WALLET = rx("لا (?:يوجد|توجد) محفظة")
+
+    /** Vodafone refused because the number it goes to has no wallet: nothing left, and trying it again won't help. */
+    fun noWallet(text: String): Boolean = NO_WALLET.containsMatchIn(clean(text))
+
+    /** Vodafone's refusal in plain words, where they say what to do; anything else stays as Vodafone wrote it. */
+    fun plain(text: String): String = if (noWallet(text)) NO_WALLET_SAY else text
+    /** index.html knows a refused number by "مفيهوش محفظة" too. */
+    const val NO_WALLET_SAY = "الرقم ده مفيهوش محفظة متسجلة، ففودافون رفضت ومفيش فلوس خرجت. اتأكد من الرقم، أو اسأل صاحبه محفظته على أنهي رقم"
+
     // No transfer with no screen: Android's TelephonyManager.sendUssdRequest gives one answer per code, and
     // Vodafone takes no answer inside the code itself ("*9*7*N*A*0#" and "*9*7*N*A*PIN#" both came back
     // "عفوا الرقم الذي ادخالته غير صحيح لتحويل …"), so the PIN is only ever typed in Vodafone's own screen.

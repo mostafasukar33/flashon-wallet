@@ -152,13 +152,26 @@ export class Box extends DurableObject {
   }
   offMs() { return this.env.PUSH_TEST === '1' && +this.env.OFF_MS > 0 ? +this.env.OFF_MS : OFF_MS; }
 
-  /** One notification to the iPhone: Bark first (with the sound), else the page's (Web Push). For the log: what each answered. */
-  async notify(body, bk) {
-    // Bark first (the iPhone app, with the sound); if it took them all, the page's notification would be the same twice
+  /**
+   * One notification to the iPhone, once: Bark first (with the sound), else the page's (Web Push). [page]: the other way
+   * round, for the answer to something asked from the page (no cashier sound to lose, and iOS sometimes doesn't let Bark
+   * unlock its notification: BARK_PLAIN came instead of why a transfer was refused). For the log: what each answered.
+   */
+  async notify(body, bk, page = false) {
+    const r = { subs: 0, sent: 0, codes: [], bark: [], barkOk: false };
+    for (const way of page ? ['toPage', 'toBark'] : ['toBark', 'toPage']) {
+      Object.assign(r, way === 'toPage' ? await this.toPage(body) : await this.toBark(bk));
+      if (r.sent > 0 || r.barkOk) break;   // the other way too would be the same one twice
+    }
+    return r;
+  }
+  async toBark(bk) {
     const dev = this.meta('bark');
-    const barkCodes = dev && bk.length ? await barkSend(this.env, dev, bk) : [];
-    const barkOk = barkCodes.length > 0 && barkCodes.every(c => c === 200);
-    const subs = barkOk ? [] : this.sql.exec('SELECT endpoint, p256dh, auth FROM sub').toArray();
+    const bark = dev && bk.length ? await barkSend(this.env, dev, bk) : [];
+    return { bark, barkOk: bark.length > 0 && bark.every(c => c === 200) };
+  }
+  async toPage(body) {
+    const subs = this.sql.exec('SELECT endpoint, p256dh, auth FROM sub').toArray();
     let sent = 0; const codes = [];
     await Promise.all(subs.map(async s => {
       try {
@@ -170,7 +183,7 @@ export class Box extends DurableObject {
         else if (r.ok) sent++;
       } catch { codes.push(0); }
     }));
-    return { subs: subs.length, sent, codes, bark: barkCodes, barkOk };
+    return { subs: subs.length, sent, codes };
   }
 
   /** Nothing from the Android for 15 minutes: send the notification it locked for this, once, until it's back. */
@@ -332,17 +345,17 @@ export class Box extends DurableObject {
 
     if (push && req.method === 'POST') {
       if (!owner) return json({ error: 'gone' }, 404);
-      // {w: the web push notification (locked), b: the same ones locked for Bark}, or (older apps) the locked bytes alone
-      let body, bk = [];
+      // {w: the web push notification (locked), b: the same ones locked for Bark, p: 1 = the page's before Bark's}, or (older apps) the locked bytes alone
+      let body, bk = [], page = false;
       if ((req.headers.get('Content-Type') || '').includes('json')) {
         const j = await req.json().catch(() => null);
         if (!j || typeof j.w !== 'string') return json({ error: 'bad' }, 400);
         try { body = unb64u(j.w); } catch { return json({ error: 'bad' }, 400); }
-        bk = barkItems(j.b);
+        bk = barkItems(j.b); page = j.p === 1;
       } else body = new Uint8Array(await req.arrayBuffer());
       if (body.length < 30 || body.length > 3000 || body[0] !== 2) return json({ error: 'bad' }, 400);
       const t0 = Date.now();
-      const r = await this.notify(body, bk);
+      const r = await this.notify(body, bk, page);
       // the log only: how the Android caught the SMS, how many seconds late, what Apple/Google/Bark answered and how fast (no content)
       console.log('push', JSON.stringify({ via: req.headers.get('X-Via') || '', lag: +(req.headers.get('X-Lag') || 0), diag: req.headers.get('X-Diag') || '', subs: r.subs, sent: r.sent, codes: r.codes, bark: r.bark, ms: Date.now() - t0 }));
       return json({ ok: true, sent: r.sent, bark: r.barkOk });

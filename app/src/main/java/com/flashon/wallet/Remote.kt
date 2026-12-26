@@ -67,7 +67,7 @@ object Remote {
         }
         if (why != null) {
             Xfer.record(store, cid, base.put("st", "fail").put("msg", why))
-            try { Sync.notify(app, store, listOf(Notifier.Msg("✗ التحويل ماتمش", why, "x$cid"))) } catch (_: Exception) { }
+            try { Sync.notify(app, store, listOf(Notifier.Msg("✗ التحويل ماتمش", why, "x$cid", page = true))) } catch (_: Exception) { }
             MainActivity.refreshIfOpen()
             Sync.soon(app)
             return
@@ -90,7 +90,7 @@ object Remote {
             !SmsApp.isDefault(app) -> "«محافظي» مش تطبيق الرسايل على الأندرويد"
             else -> null
         }
-        if (why != null) { try { Sync.notify(app, store, listOf(Notifier.Msg("✗ الرسالة متبعتتش", why, "s" + c.optString("id")))) } catch (_: Exception) { }; return }
+        if (why != null) { try { Sync.notify(app, store, listOf(Notifier.Msg("✗ الرسالة متبعتتش", why, "s" + c.optString("id"), page = true))) } catch (_: Exception) { }; return }
         val sub = c.optInt("sub", -1)
         SmsApp.send(app, to, body, if (SmsApp.valid(sub)) sub else -1)
         MainActivity.smsChanged()

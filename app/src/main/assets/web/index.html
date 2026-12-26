@@ -338,7 +338,7 @@ var ICON = {
 var LOGO = '<svg class="logo" viewBox="0 0 108 108" role="img" aria-label="محافظي"><rect width="108" height="108" rx="24" fill="#1E5AA8"/><rect x="31" y="27" width="40" height="14" rx="5" fill="#BFD3EE"/><rect x="24" y="35" width="60" height="42" rx="9" fill="#fff"/><rect x="62" y="49" width="24" height="15" rx="5" fill="#1E5AA8"/><circle cx="70" cy="56.5" r="3" fill="#fff"/><path d="M37 46v20M31.5 60.5L37 66l5.5-5.5" stroke="#1F9D5C" stroke-width="4.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 66V46M44.5 51.5L50 46l5.5 5.5" stroke="#E07B39" stroke-width="4.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 var toastT;
-function toast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(function(){t.classList.remove('show')},2200); }
+function toast(m, ms){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(function(){t.classList.remove('show')},ms||2200); }
 
 /* ---------- navigation ---------- */
 function go(screen, extra){ S.stack.push({screen:S.screen,wallet:S.wallet,phone:S.phone,sec:S.sec,more:S.more,scroll:window.scrollY}); S.screen=screen; S.more=0; for(var k in (extra||{})) S[k]=extra[k]; render(); window.scrollTo(0,0);
@@ -987,13 +987,15 @@ var XST={run:['⏳','بيحوّل…','var(--blue)'],ok:['✓','اتحوّل','v
 function xSt(x){ return x.st==='run' && Date.now()-(x.up||x.at)>30*60000 ? 'unsure' : x.st; }
 function xferRows(list){
   return list.map(function(x){
-    var k=xSt(x), st=XST[k]||XST.fail, msg=k!==x.st?'محدش شاف التحويل ده خلص إزاي. شوف رسالة فودافون أو الرصيد قبل ما تحوّل تاني.':x.msg;
+    var k=xSt(x), st=XST[k]||XST.fail, msg=k!==x.st?'محدش شاف التحويل ده خلص إزاي. شوف رسالة فودافون أو الرصيد قبل ما تحوّل تاني.':x.msg, nw=xNoWallet(x), who=xferWho(x.to);
+    if (nw) msg='الرقم ده مفيهوش محفظة متسجلة، ففودافون رفضت ومفيش فلوس خرجت. اتأكد من الرقم، أو اسأل صاحبه محفظته على أنهي رقم.';
     return '<div class="tx" style="align-items:flex-start"><div class="dot" style="background:#ECEDE9;color:'+st[2]+';font-weight:700">'+st[0]+'</div>'+
-      '<div class="mid"><span class="who"><span class="num">'+fmt(x.a)+'</span> ج لـ <span class="num">'+esc(x.to)+'</span></span>'+
+      '<div class="mid"><span class="who"><span class="num">'+fmt(x.a)+'</span> ج لـ '+(who?esc(who)+' ':'')+'<span class="num">'+esc(x.to)+'</span></span>'+
       '<span class="xs" style="color:'+st[2]+';font-weight:600">'+st[1]+xferLineOf(x.w)+(x.from==='iphone'?' · من الآيفون':'')+' · '+whenF(x.up||x.at)+'</span>'+
       (x.sms?'<span class="xs" style="color:var(--in);font-weight:600">🧾 اتأكد برسالة فودافون'+(x.ref?' · رقم العملية <span class="num">'+esc(x.ref)+'</span>':'')+'</span>':
         (x.st==='ok'||x.st==='unsure')&&Date.now()-(x.up||x.at)<15*60000?'<span class="xs mute">مستني رسالة فودافون…</span>':'')+
       (msg&&!x.sms?'<span class="xs mute" style="line-height:1.6;white-space:normal">'+esc(msg)+'</span>':'')+
+      (nw&&xferShow()?'<button class="pill" style="align-self:flex-start;margin:4px 0" data-act="xother" data-w="'+esc(x.w||'')+'" data-a="'+esc(x.a)+'">حوّل نفس المبلغ لرقم تاني</button>':'')+
       (x.trace&&x.trace.length&&x.st!=='ok'?'<details style="font-size:12px;color:var(--mute)"><summary style="cursor:pointer">اللي حصل خطوة بخطوة</summary><ol style="margin:4px 0;padding-inline-start:18px;line-height:1.7">'+
         x.trace.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ol></details>':'')+
       (x.sms&&txOf(x.sms)?'<button class="pill" style="align-self:flex-start;margin-top:4px" data-act="receipt" data-id="'+esc(x.sms)+'">🧾 الإيصال</button>':'')+'</div></div>';
@@ -1242,7 +1244,8 @@ function xferSheet(){
     h+='<div class="xsum"><span class="mute">هيتحوّل</span><b class="xbig"><span class="num">'+fmt(+f.a)+'</span> <small>جنيه</small></b>'+
       '<span>لـ <b class="num">'+esc(f.to)+'</b>'+(who?' · '+esc(who):'')+'</span>'+
       '<span class="small mute">من '+esc(xferLineName(acc))+(acc.own?' <span class="num">'+esc(acc.own)+'</span>':'')+' · الرسوم بتتخصم زي العادي</span>'+
-      (acc.own&&acc.own===f.to?'<span class="small" style="color:var(--day);font-weight:600">⚠️ الرقم ده هو رقم المحفظة اللي بتحوّل منها نفسها، وفودافون غالباً هترفضه.</span>':'')+'</div>'+
+      (acc.own&&acc.own===f.to?'<span class="small" style="color:var(--day);font-weight:600">⚠️ الرقم ده هو رقم المحفظة اللي بتحوّل منها نفسها، وفودافون غالباً هترفضه.</span>':'')+
+      (xRefused(f.to)?'<span class="small" style="color:var(--out);font-weight:600">⚠️ آخر مرة فودافون رفضت الرقم ده علشان مفيهوش محفظة. اتأكد منه الأول.</span>':'')+'</div>'+
       '<span class="xlbl">الرقم السري بتاع فودافون كاش</span><div class="pindots" id="xf_dots">'+pinDots()+'</div>'+
       xPad()+
       '<div class="grid2"><button class="btn main" data-act="xgo" id="xgo">حوّل</button><button class="btn ghost" data-act="xback">رجوع</button></div>'+
@@ -1255,6 +1258,7 @@ function xferSheet(){
   h+='<button type="button" class="xbox" data-act="xfield" data-f="to" id="xf_tob"><span class="xrow"><span class="xlbl">لمين؟</span><span class="xs mute" id="xf_ton"></span></span><span class="v num" id="xf_tov"></span></button>'+
     '<button type="button" class="xbox" data-act="xfield" data-f="a" id="xf_ab"><span class="xrow"><span class="xlbl">كام جنيه؟</span>'+
       (acc.can!=null?'<span class="xs mute">تقدر تحوّل <span class="num">'+fmt(acc.can)+'</span></span>':'')+'</span><span class="v num" id="xf_av"></span></button>'+
+    '<div class="grid2"><button type="button" class="chip" data-act="xbook">📒 جهات الاتصال</button><button type="button" class="chip" data-act="xpaste">📋 لصق</button></div>'+
     '<div class="xchips" id="xf_chips"></div>'+
     xPad()+
     '<button class="btn main" data-act="xnext">كمّل</button>'+
@@ -1273,7 +1277,7 @@ function xPad(){
 function xferBoxes(){
   var f=S.xf||{}, tv=document.getElementById('xf_tov'), av=document.getElementById('xf_av'), tn=document.getElementById('xf_ton');
   if (tv) { tv.textContent=f.to||'01xxxxxxxxx'; tv.classList.toggle('ph', !f.to); }
-  if (tn) { var nm=xMobile(f.to)?xferWho(f.to):''; tn.textContent=nm; tn.style.display=nm?'':'none'; }
+  if (tn) { var ok=xMobile(f.to), no=ok&&xRefused(f.to), nm=(ok?xferWho(f.to):'')+(no?' ⚠️ مفيهوش محفظة':''); tn.textContent=nm.trim(); tn.style.display=nm?'':'none'; tn.style.color=no?'var(--out)':''; }
   if (av) { av.textContent=f.a?fmt(+f.a):'0'; av.classList.toggle('ph', !f.a); }
   var tb=document.getElementById('xf_tob'), ab=document.getElementById('xf_ab');
   if (tb) tb.classList.toggle('on', S.xfF==='to'); if (ab) ab.classList.toggle('on', S.xfF==='a');
@@ -1282,14 +1286,30 @@ function xferBoxes(){
   if (ch && ch.dataset.f!==S.xfF) {
     ch.dataset.f=S.xfF; ch.style.flexWrap='';
     var hc=S.xfF==='to'
-      ? '<button type="button" class="chip" data-act="xbook">📒 من جهات الاتصال</button><button type="button" class="chip" data-act="xpaste">📋 لصق</button>'+
-        (navigator.contacts && navigator.contacts.select ? '<button type="button" class="chip" data-act="xbook2">📒 اسم بكذا رقم</button>' : '')+xferPeople().map(function(r){ return '<button type="button" class="chip" data-act="xto" data-n="'+esc(r.to)+'">'+(r.name?'<b>'+esc(r.name)+'</b> ':'')+'<span class="num">'+esc(r.to)+'</span></button>'; }).join('')
+      ? xferMulti(true)+xferPeople().map(function(r){ return '<button type="button" class="chip" data-act="xto" data-n="'+esc(r.to)+'">'+(r.name?'<b>'+esc(r.name)+'</b> ':'')+'<span class="num">'+esc(r.to)+'</span></button>'; }).join('')+xferMulti(false)
       : [50,100,200,500,1000,2000].map(function(v){ return '<button type="button" class="chip num" data-act="xamt" data-v="'+v+'">'+fmt(v)+'</button>'; }).join('');
     ch.innerHTML=hc; ch.style.display=hc?'':'none';
   }
 }
-/* the name for a number: saved in «محافظي», in Vodafone's SMS, or picked from the iPhone's contacts just now */
-function xferWho(to){ return xferName(to) || (S.xfBook && S.xfBook.to===to ? S.xfBook.name : ''); }
+/* the name for a number: saved in «محافظي», in Vodafone's SMS, or picked from the contacts before */
+function xferWho(to){ var b=BOOK.filter(function(o){ return o.to===to; })[0]; return xferName(to) || (b?b.name:''); }
+/* the names picked from the contacts, kept on this phone only: next time they're one tap away, with no contacts list */
+var BOOK=(function(){ try{ var l=JSON.parse(localStorage.getItem('wv_book')||'[]'); return Array.isArray(l)?l:[]; }catch(e){ return []; } })();
+function bookAdd(to, name){
+  if (!name) return;
+  BOOK=[{to:to, name:name, at:Date.now()}].concat(BOOK.filter(function(o){ return o.to!==to; })).slice(0,60);
+  try{ localStorage.setItem('wv_book', JSON.stringify(BOOK)); }catch(e){}
+}
+/* "a name with several numbers": last in the row, and first right after the contacts closed with nothing picked */
+function xferMulti(first){
+  return navigator.contacts && navigator.contacts.select && !!S.xfNone===first ? '<button type="button" class="chip" data-act="xbook2">الاسم فيه كذا رقم؟ دوس هنا</button>' : '';
+}
+/* Vodafone's last answer for this number was that it has no wallet ("لا يوجد محفظة مسجلة لهذا الرقم") */
+function xNoWallet(x){ return x.st==='fail' && /لا (يوجد|توجد) محفظة|مفيهوش محفظة/.test(x.msg||''); }
+function xRefused(to){
+  var l=(X().list||[]).filter(function(x){ return x.to===to; }).sort(function(a,b){ return b.at-a.at; });
+  return !!l.length && xNoWallet(l[0]);
+}
 /*
  * The iPhone's own contacts. Where Safari has the Contact Picker (navigator.contacts) it opens the list in one tap and
  * the number comes back (only the one picked; nothing else is read). Where it doesn't (it's a Safari feature flag),
@@ -1301,7 +1321,8 @@ function xferBook(several){
     // several numbers opens its card there, where a tap on a number calls it; so [several] asks for "several": iOS
     // then marks a name with a tap (and «تم») instead (no search box in that list), and its numbers show here to pick
     navigator.contacts.select(['name','tel'], {multiple:!!several}).then(function(list){
-      if (!list || !list.length) return;
+      S.xfNone=!several && !(list && list.length);
+      if (!list || !list.length) { S.xfF='to'; var c0=document.getElementById('xf_chips'); if (c0) { c0.dataset.f=''; xferBoxes(); } return; }
       var opts=[];
       list.forEach(function(c){
         var nm=String((c.name||[])[0]||'').trim();
@@ -1315,14 +1336,14 @@ function xferBook(several){
   }
   xferBookField();
 }
-function xferPicked(o){ xferRead(); S.xf.to=o.to; S.xfBook={to:o.to, name:o.name||''}; S.xfF='a'; xferBoxes(); }
+function xferPicked(o){ xferRead(); S.xf.to=o.to; bookAdd(o.to, o.name); S.xfF='a'; xferBoxes(); }
 /* the numbers of the contact picked (it has several): one tap on the one to send to */
 function xferChoose(opts){
   S.xfOpts=opts; S.xfF='to'; xferBoxes();
   var ch=document.getElementById('xf_chips'); if (!ch) return;
   ch.dataset.f='pick'; ch.style.flexWrap='wrap'; ch.style.display='';
   ch.innerHTML='<span class="small" style="width:100%;font-weight:600">الاسم ده فيه كذا رقم، اختار واحد:</span>'+opts.map(function(o,i){
-    return '<button type="button" class="chip" data-act="xopt" data-i="'+i+'">'+(o.name?'<b>'+esc(o.name)+'</b> ':'')+'<span class="num">'+esc(o.to)+'</span></button>'; }).join('');
+    return '<button type="button" class="chip" data-act="xopt" data-i="'+i+'">'+(o.name?'<b>'+esc(o.name)+'</b> ':'')+'<span class="num">'+esc(o.to)+'</span>'+(xRefused(o.to)?' ⚠️ مفيهوش محفظة':'')+'</button>'; }).join('');
 }
 /* what's copied: the first Egyptian mobile number in it, even inside words ("ابعت على 0100 517 4644") */
 function xFindMobile(t){
@@ -1343,6 +1364,7 @@ function xferPaste(){
   xferBookField();
 }
 function xferBookField(){
+  if (S.xfF!=='to') { S.xfF='to'; xferBoxes(); }
   var box=document.getElementById('xf_book');
   if (!box) {
     var ch=document.getElementById('xf_chips'); if (!ch) return;
@@ -1361,10 +1383,11 @@ function xferName(to){
 /* the last numbers money went to (transfers from the app and Vodafone's SMS), newest first */
 function xferPeople(){
   var seen={}, out=[];
-  var add=function(to, at){ to=xMobile(to); if (!to || seen[to]) return; seen[to]=1; out.push({to:to, at:at||0, name:xferName(to)}); };
+  var add=function(to, at){ to=xMobile(to); if (!to || seen[to]) return; seen[to]=1; if (!xRefused(to)) out.push({to:to, at:at||0, name:xferWho(to)}); };
   ((X().list)||[]).forEach(function(r){ add(r.to, r.at); });
   (D.txs||[]).filter(function(t){ return t.type==='out' && t.phone && (t.kind||'تحويل')==='تحويل'; }).forEach(function(t){ add(t.phone, t.time); });
-  return out.sort(function(a,b){ return b.at-a.at; }).slice(0,6);
+  BOOK.forEach(function(o){ add(o.to, o.at); });
+  return out.sort(function(a,b){ return b.at-a.at; }).slice(0,12);
 }
 /* which line: "خط 1" when the phone has two Vodafone Cash wallets, else the wallet's name */
 function xferLineName(a){ var n=(X().accounts||[]).length>1 && a.n ? 'خط '+a.n : ''; return n ? 'فودافون كاش · '+n : a.label; }
@@ -1725,7 +1748,8 @@ document.addEventListener('click', function(e){
       // from a wallet's screen: that wallet's line; else the last one used, or the one that can send the most now (xferAcc)
       var pre=el.dataset.w || '';
       if (!(X().accounts||[]).some(function(n){return n.w===pre})) pre=S.xf&&S.xf.w;
-      S.xf=pre?{w:pre}:null; xferSheet(); break;
+      S.xf=pre?{w:pre}:null; S.xfNone=false; xferSheet(); break;
+    case 'xother': S.xfAsk=false; PIN=''; S.xfF='to'; S.xfNone=false; S.xf={w:el.dataset.w, to:'', a:el.dataset.a}; xferSheet(); break;
     case 'closesheet': closeSheet(); break;
     case 'receipt': closeSheet(); setTimeout(function(){ receiptSheet(el.dataset.id); }, 50); break;
     case 'rcshare': rcShare(); break;
@@ -1900,8 +1924,11 @@ window.addEventListener('resize', function(){   // the Android's back button hid
 var lastJson='', drawnAt=0;
 function applyData(json){
   var wasReady=D?!!X().ready:null;
+  var going={}; if (D) (X().list||[]).concat(S.xfSent||[]).forEach(function(x){ if (x.st==='run'||x.st==='sent') going[x.id]=1; });
   try { D=JSON.parse(json); } catch(e){ return; }
   lastJson=json;
+  // a transfer that was on its way ended: said here at once, notification or not
+  (X().list||[]).forEach(function(x){ if (going[x.id] && x.st!=='run') toast((XST[x.st]||XST.fail)[0]+' '+(XST[x.st]||XST.fail)[1]+': '+fmt(x.a)+' ج لـ '+(xferWho(x.to)||x.to), 5000); });
   vApplyRead(true);
   if (!S.month || D.months.indexOf(S.month)<0) S.month=D.months[0];
   if (S.filter!=='all' && !D.now.some(function(n){return n.w===S.filter})) S.filter='all';
@@ -1981,6 +2008,7 @@ window.App = {
   // for view.html (the iPhone): its own sheets, and a redraw when something only it knows changed
   sheet: function(html){ openSheet(html); },
   closeSheet: function(){ closeSheet(); },
+  dropBook: function(){ BOOK=[]; },
   redraw: function(){ if (D && (S.screen==='home' || S.screen==='dev')) { var y=window.scrollY; render(); window.scrollTo(0,y); } },
   onUpdate: function(j){
     var u=JSON.parse(j); D.update=u; render();

@@ -238,6 +238,10 @@ fun main() {
     check("ussd no money", st("رصيدك غير كافٍ لإتمام العملية", false, pin = true) == Ussd.Step.FAIL)
     check("ussd network", st("Connection problem or invalid MMI code.", false) == Ussd.Step.FAIL)
     check("ussd limit", st("عفواً لقد تجاوزت الحد اليومي للتحويل", false, pin = true) == Ussd.Step.FAIL)
+    val noWallet = "رسالة Vodafone عفوا لا يوجد محفظة مسجلة لهذا الرقم للتحويل ليها"   // 26 December, a real one
+    check("real 'no wallet' = failed", st(noWallet, false) == Ussd.Step.FAIL, st(noWallet, false))
+    check("'no wallet' said in plain words", Ussd.noWallet(noWallet) && Ussd.plain(noWallet) == Ussd.NO_WALLET_SAY)
+    check("other refusals stay as they are", Ussd.plain("رصيدك غير كافٍ لإتمام العملية") == "رصيدك غير كافٍ لإتمام العملية" && !Ussd.noWallet("عفواً، الرقم السري غير صحيح"))
     check("ussd unsure", st("طلبك وصل وهيتراجع", false, pin = true) == Ussd.Step.UNSURE)
 
     // ---- Vodafone's real screen, cut in pages ("0:مزيد") ----
