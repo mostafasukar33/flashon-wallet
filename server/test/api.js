@@ -513,6 +513,14 @@ async function androidPage(br) {
     eq('من غير Contact Picker بتظهر خانة رقم بجهات الاتصال', await pg.getAttribute('#xf_bookin', 'autocomplete'), 'tel');
     await pg.fill('#xf_bookin', '+20 101 234 5678'); await pg.waitForTimeout(150);
     eq('… والرقم اللي اختاره بيتكتب ويروح على المبلغ', [await pg.innerText('#xf_tov'), await pg.evaluate(() => document.getElementById('xf_ab').classList.contains('on')), await pg.locator('#xf_book').count()].join('/'), '01012345678/true/0');
+    // Safari's list is switched off there: the steps to switch it on, and back with nothing lost
+    await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.waitForTimeout(100);
+    eq('مفيش أرقام ثابتة تحت «لمين؟»', [await pg.locator('#sheet [data-act=xto]').count(), await pg.locator('#xf_chips .num').count()], [0, 0]);
+    await pg.click('#sheet [data-act=xhow]'); await pg.waitForTimeout(150);
+    eq('القايمة مقفولة من الآيفون: خطوات تشغيلها', /Contact Picker API/.test(await pg.innerText('#sheet')), true);
+    await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-how.png'});
+    await pg.click('#sheet [data-act=xhowback]'); await pg.waitForTimeout(150);
+    eq('… والرجوع للتحويل بنفس الرقم', await pg.innerText('#xf_tov'), '01012345678');
     // with the Contact Picker (Safari's flag on): one tap, the number and the name come back
     await pg.evaluate(() => Object.defineProperty(navigator, 'contacts', {configurable: true, value: {select: () => Promise.resolve([{name: ['مصطفى'], tel: ['+20 100 517 4644']}])}}));
     await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.click('#sheet [data-act=xbook]'); await pg.waitForTimeout(200);
@@ -523,8 +531,7 @@ async function androidPage(br) {
     await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.waitForTimeout(100);
     await pg.click('#sheet [data-act=xbook]'); await pg.waitForTimeout(200);
     eq('«📒 جهات الاتصال» بيطلب اسم واحد (قايمة الآيفون فيها البحث)', await pg.locator('#sheet [data-act=xopt]').count(), 0);
-    eq('… ولو القايمة اتقفلت من غير اختيار، «الاسم فيه كذا رقم؟» بيبقى أول الصف', await pg.getAttribute('#xf_chips .chip >> nth=0', 'data-act'), 'xbook2');
-    eq('… والاسم اللي اختاره قبل كده محفوظ في الصف', await pg.locator('#xf_chips [data-act=xto][data-n="01005174644"]').innerText().then(t => /مصطفى/.test(t)), true);
+    await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-two.png'});
     await pg.click('#sheet [data-act=xbook2]'); await pg.waitForTimeout(200);
     eq('اسم فيه كذا رقم: بيعرض الأرقام (الموبايل بس) تختار منهم', await pg.locator('#sheet [data-act=xopt]').count(), 2);
     await pg.click('#sheet [data-act=xopt][data-i="1"]'); await pg.waitForTimeout(100);
@@ -545,7 +552,6 @@ async function androidPage(br) {
     await pg.screenshot({path: (process.env.SHOT || '/tmp/wallet') + '-nowallet.png'});
     await pg.click('#xnow [data-act=xother]'); await pg.waitForTimeout(300);
     eq('«حوّل نفس المبلغ لرقم تاني»: المبلغ مكتوب والرقم فاضي', [await pg.innerText('#xf_av'), await pg.evaluate(() => document.getElementById('xf_tov').classList.contains('ph'))], ['2,250', true]);
-    eq('… والرقم المرفوض مش في الاقتراحات', await pg.locator('#xf_chips [data-n="01155555555"]').count(), 0);
     for (const c of '01155555555') await pg.click('#sheet [data-act=xk][data-d="' + c + '"]');
     eq('… ولو كتبه تاني بيتحذر', /مفيهوش محفظة/.test(await pg.innerText('#xf_ton')), true);
     await pg.click('#sheet [data-act=xnext]'); await pg.waitForTimeout(200);
@@ -563,9 +569,7 @@ async function androidPage(br) {
     eq('الضغط على ⌫ وسيبه بيمسح الرقم كله', await pg.evaluate(() => document.getElementById('xf_tov').classList.contains('ph')), true);
     await pg.click('#sheet [data-act=xkdel]'); await pg.waitForTimeout(100);
     await pg.click('#sheet [data-act=xfield][data-f=to]'); await pg.waitForTimeout(100);
-    // the last number money went to is one tap away
-    eq('آخر رقم اتحوّلّه ظاهر زرار', await pg.locator('#sheet [data-act=xto][data-n="01012345678"]').count(), 1);
-    await pg.click('#sheet [data-act=xto][data-n="01012345678"]'); await keys('20');
+    await keys('01012345678'); await keys('20');
     await pg.click('[data-act=xnext]'); await pg.waitForTimeout(300); await keys('654321'); await pg.click('[data-act=xgo]');
     await pg.waitForFunction(() => document.getElementById('sheet').innerText.includes('صحّي الأندرويد'), null, {timeout: 6000}).catch(() => {});
     const wake = await pg.getAttribute('#sheet a.btn', 'href').catch(() => null);
